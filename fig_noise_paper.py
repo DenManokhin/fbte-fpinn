@@ -1,4 +1,4 @@
-"""Figures of the noise-robustness study for the paper (Ukrainian labels).
+"""Figures of the noise-robustness study for the paper (English labels).
 
 Uses the results of script 05 (paper setting and --w-data 1 --lbfgs 5000) and fits FDM + least
 squares to the same data. Writes into results/paper_figs/:
@@ -29,7 +29,7 @@ os.makedirs(OUT, exist_ok=True)
 P = {**PARAMS, **INVERSE_GRID}
 TRUE = (P["ALPHA"], P["BETA"])
 SNRS = [50, 20, 10, 5]
-LABEL = {50: "SNR = 50", 20: "SNR = 20", 10: "SNR = 10", 5: "SNR = 5", np.inf: "без шуму"}
+LABEL = {50: "SNR = 50", 20: "SNR = 20", 10: "SNR = 10", 5: "SNR = 5", np.inf: "clean data"}
 COLORS = {50: "#1f77b4", 20: "#ff7f0e", 10: "#2ca02c", 5: "#d62728", np.inf: "#9467bd"}
 plt.rcParams.update({"font.size": 10, "axes.grid": True, "grid.alpha": 0.4})
 
@@ -82,8 +82,8 @@ for ax, s in zip(axs, cases):
     # a floor of 1e-4 keeps the clean-data panel readable (the residual is ~0 at the true values)
     cs = ax.contourf(A, B, np.log10(R + 1e-4), levels=20, cmap="viridis")
     j, i = np.unravel_index(np.argmin(R), R.shape)
-    ax.plot(*TRUE, "w*", ms=11, mec="k", label="істинні (α, β)")
-    ax.plot(A[i], B[j], "rX", ms=10, mec="k", clip_on=False, zorder=5, label="мінімум нев’язки")
+    ax.plot(*TRUE, "w*", ms=11, mec="k", label="true (α, β)")
+    ax.plot(A[i], B[j], "rX", ms=10, mec="k", clip_on=False, zorder=5, label="residual minimum")
     ax.set_xticks([0.2, 0.5, 0.8])
     ax.set_title(LABEL[s])
     ax.set_xlabel("α")
@@ -112,14 +112,14 @@ for ax, key, true, name in [(axs[0], "alpha", TRUE[0], "α"), (axs[1], "beta", T
         ax.fill_between(x_adam, (m - sd)[:-1], (m + sd)[:-1], color=COLORS[s], alpha=0.12, lw=0)
         ax.errorbar(24, m[-1], yerr=sd[-1], color=COLORS[s], marker="o", ms=4, capsize=3)
         ax.plot([20, 24], [m[-2], m[-1]], ":", color=COLORS[s])
-    ax.axhline(true, color="k", ls="--", lw=1, label=f"істинне {name}")
+    ax.axhline(true, color="k", ls="--", lw=1, label=f"true {name}")
     ax.axvline(5, color="grey", lw=0.8, ls="-.")
     ax.set_xticks([0, 5, 10, 15, 20, 24], ["0", "5", "10", "15", "20", "L-BFGS"])
-    ax.set_xlabel("Епохи Adam (×1000)")
+    ax.set_xlabel("Adam epochs (×1000)")
     ax.set_ylabel(name)
 h, l = axs[0].get_legend_handles_labels()
 plt.tight_layout(rect=(0, 0.1, 1, 1))
-fig.legend(h[:-1] + [plt.Line2D([], [], color="k", ls="--", lw=1)], l[:-1] + ["істинне значення"],
+fig.legend(h[:-1] + [plt.Line2D([], [], color="k", ls="--", lw=1)], l[:-1] + ["true value"],
            loc="lower center", ncol=6, fontsize=8, frameon=False)
 plt.savefig(f"{OUT}/fig_trajectories_balanced.png", dpi=300, bbox_inches="tight")
 plt.close()
@@ -143,15 +143,15 @@ for s, t in table.items():
 
 fig, axs = plt.subplots(1, 2, figsize=(16.7 / 2.54, 6.5 / 2.54 * 1.2))
 xs = np.arange(len(SNRS))
-series = [("paper", "fPINN, wData = 100 (вихідне налаштування)", "s", "#7f7f7f", -0.18),
-          ("balanced", "fPINN, wData = 1 + L-BFGS", "o", "#1f77b4", 0.0),
-          ("fdm", "МСР + нелінійний МНК", "^", "#2ca02c", 0.18)]
+series = [("paper", "fPINN, w$_{Data}$ = 100 (original setting)", "s", "#7f7f7f", -0.18),
+          ("balanced", "fPINN, w$_{Data}$ = 1 + L-BFGS", "o", "#1f77b4", 0.0),
+          ("fdm", "FDM + nonlinear least squares", "^", "#2ca02c", 0.18)]
 for j, (ax, true, name) in enumerate([(axs[0], TRUE[0], "α"), (axs[1], TRUE[1], "β")]):
     for key, lab, mk, col, dx in series:
         m = [table[s][key][j][0] for s in SNRS]
         e = [table[s][key][j][1] for s in SNRS]
         ax.errorbar(xs + dx, m, yerr=e, marker=mk, color=col, ls="none", capsize=3, ms=5, label=lab)
-    ax.axhline(true, color="k", ls="--", lw=1, label=f"істинне {name}")
+    ax.axhline(true, color="k", ls="--", lw=1, label=f"true {name}")
     ax.set_xticks(xs, [str(s) for s in SNRS])
     ax.set_xlabel("SNR")
     ax.set_ylabel(name)
@@ -159,7 +159,7 @@ axs[0].set_ylim(-0.03, 1.0)
 axs[1].set_ylim(0.97, 2.0)
 h, l = axs[0].get_legend_handles_labels()
 plt.tight_layout(rect=(0, 0.13, 1, 1))
-fig.legend(h[1:] + [plt.Line2D([], [], color="k", ls="--", lw=1)], l[1:] + ["істинне значення"],
+fig.legend(h[1:] + [plt.Line2D([], [], color="k", ls="--", lw=1)], l[1:] + ["true value"],
            loc="lower center", ncol=2, fontsize=8, frameon=False)
 plt.savefig(f"{OUT}/fig_snr_comparison.png", dpi=300, bbox_inches="tight")
 plt.close()
