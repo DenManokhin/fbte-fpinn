@@ -101,20 +101,22 @@ files = sorted(glob.glob("results/05_inverse_noise_wd1_lbfgs_seed*.npz"))
 runs = [np.load(f) for f in files]
 snr_order = list(runs[0]["snrs"])
 fig, axs = plt.subplots(1, 2, figsize=(14, 5))
+n_adam = runs[0]["alpha"].shape[1] - 1  # Adam records every 1000 epochs; the last entry is the L-BFGS result
 for ax, key, true, name, tcol in [(axs[0], "alpha", TRUE[0], "Alpha", "k"), (axs[1], "beta", TRUE[1], "Beta", "r")]:
     for s in [50, 20, 10, 5, np.inf]:
         i = snr_order.index(s)
-        h = np.array([r[key][i] for r in runs])  # (seeds, 21): 20 Adam records + L-BFGS
-        x_adam = np.arange(1, h.shape[1])
-        m, sd = h.mean(0), h.std(0, ddof=1)
-        ax.plot(x_adam, m[:-1], color=COLORS[s], label=f"{name} ({LABEL[s]})")
-        ax.fill_between(x_adam, (m - sd)[:-1], (m + sd)[:-1], color=COLORS[s], alpha=0.15, lw=0)
-        ax.errorbar(22, m[-1], yerr=sd[-1], color=COLORS[s], marker="o", capsize=4)
-        ax.plot([20, 22], [m[-2], m[-1]], ":", color=COLORS[s])
+        adam = np.array([r[key][i][:n_adam] for r in runs])                 # (seeds, 20)
+        lb = np.array([r[f"{key}_lbfgs"][i] for r in runs])                  # (seeds, 50), every 100 iterations
+        it = runs[0]["lbfgs_iter"][i]
+        x = np.concatenate([np.arange(1, n_adam + 1), n_adam + it / 1000])
+        h = np.concatenate([adam, lb], axis=1)
+        m, sd = np.nanmean(h, 0), np.nanstd(h, 0, ddof=1)
+        ax.plot(x, m, color=COLORS[s], label=f"{name} ({LABEL[s]})")
+        ax.fill_between(x, m - sd, m + sd, color=COLORS[s], alpha=0.15, lw=0)
     ax.axhline(true, color=tcol, linestyle="--", label=f"True {name}")
-    ax.set_xticks([0, 5, 10, 15, 20, 22], ["0", "5", "10", "15", "20", "L-BFGS"])
+    ax.axvline(n_adam, color="grey", linestyle="-.", label="Adam → L-BFGS")
     ax.set_title(f"{name} Convergence (w_Data = 1, Adam + L-BFGS)")
-    ax.set_xlabel("Epochs (x1000)")
+    ax.set_xlabel("Iterations (x1000): Adam epochs, then L-BFGS iterations")
     ax.set_ylabel("Value")
     ax.legend(loc="lower right" if key == "alpha" else "upper left")
     ax.grid(True)
