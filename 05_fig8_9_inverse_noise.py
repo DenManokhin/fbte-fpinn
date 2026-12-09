@@ -38,6 +38,7 @@ from src.utils import add_complex_gaussian_noise, select_device, set_reproducibl
 PAPER = dict(w_data=100.0, w_pde=1.0, w_pde_start=None, stage1=5000, stage2=15000, lbfgs=0, width=40, depth=3,
              l2=0.0, ic_bc=0.0, val_frac=0.0)
 ALL_SNRS = [50, 20, 10, 5, np.inf]
+LBFGS_RECORD = 100  # with --lbfgs, alpha and beta are recorded every LBFGS_RECORD L-BFGS iterations
 
 
 def parse_options():
@@ -85,6 +86,17 @@ def label(snr):
     return f"SNR={snr}" if np.isfinite(snr) else "clean data"
 
 
+def lbfgs_arrays(snrs, records):
+    if not records:
+        return {}
+    n = max(len(records.get(s, [])) for s in snrs)
+    out = {k: np.full((len(snrs), n), np.nan) for k in ("lbfgs_iter", "alpha_lbfgs", "beta_lbfgs")}
+    for i, s in enumerate(snrs):
+        for j, (it, a, b) in enumerate(records.get(s, [])):
+            out["lbfgs_iter"][i, j], out["alpha_lbfgs"][i, j], out["beta_lbfgs"][i, j] = it, a, b
+    return out
+
+
 def run_experiment():
     print(f"--- Inverse Problem with Noise (grid {P['N_SPACE']}x{P['N_TIME']}, seed={SEED}) ---")
     changed = {k: v for k, v in CFG.items() if v != PAPER[k]}
@@ -111,6 +123,7 @@ def run_experiment():
     all_alpha_history = {}
     all_beta_history = {}
     final = {}
+    lbfgs_records = {}  # snr -> [(L-BFGS iteration, alpha, beta)], with --lbfgs
     noisy_u, noisy_v = {}, {}
 
     # Points held out of the data loss for early stopping (same split for every SNR)
@@ -248,18 +261,26 @@ def run_experiment():
             def weighted_losses():
                 return torch.stack(data_inv.losses(y64, model_inv.net(grid64), None, grid64, model_inv)) * weights
 
+            # L-BFGS runs in chunks of LBFGS_RECORD iterations with the same optimizer (its history is kept
+            # between the calls), so alpha, beta can be recorded during L-BFGS as well
             total, attempts, short, n_bad = 0, 0, 0, [0]
+            opt = None
+            hist = lbfgs_records[snr] = []
             while total < CFG["lbfgs"] and short < 3:
-                opt = torch.optim.LBFGS(params, lr=1.0, max_iter=CFG["lbfgs"] - total, history_size=50,
-                                        line_search_fn="strong_wolfe", tolerance_grad=1e-9, tolerance_change=0.0)
+                chunk = min(LBFGS_RECORD, CFG["lbfgs"] - total)
+                if opt is None:
+                    opt = torch.optim.LBFGS(params, lr=1.0, max_iter=chunk, history_size=50,
+                                            line_search_fn="strong_wolfe", tolerance_grad=1e-9, tolerance_change=0.0)
+                    attempts += 1
+                opt.param_groups[0].update(max_iter=chunk, max_eval=chunk * 5 // 4)
 
                 def closure():
                     opt.zero_grad()
                     loss = torch.sum(weighted_losses())
                     loss.backward()
                     if not torch.isfinite(loss):
-                        # A trial step of the line search can reach alpha = 1 or beta = 2 in float32, where
-                        # the loss or its gradient is not finite; a large loss makes the line search step back.
+                        # A trial step of the line search can reach alpha = 1 or beta = 2, where the loss or
+                        # its gradient is not finite; a large loss makes the line search step back.
                         n_bad[0] += 1
                         for p in params:
                             p.grad.zero_()
@@ -270,11 +291,18 @@ def run_experiment():
                             p.grad.nan_to_num_(0.0, 0.0, 0.0)
                     return loss
 
+                state = opt.state_dict()["state"]
+                before = state[0]["n_iter"] if state else 0
                 opt.step(closure)
-                n = opt.state_dict()["state"][0]["n_iter"]
+                n = opt.state_dict()["state"][0]["n_iter"] - before
                 total += n
-                attempts += 1
-                short = short + 1 if n < 10 else 0
+                hist.append((total, torch.sigmoid(alpha_raw).item(), 1.0 + torch.sigmoid(beta_raw).item()))
+                if n < chunk:
+                    # stopped early: restart with an empty history
+                    short = short + 1 if n < 10 else 0
+                    opt = None
+                else:
+                    short = 0
             with torch.no_grad():
                 losses = weighted_losses()
             print(f"L-BFGS: {total} iterations in {attempts} attempts, {n_bad[0]} non-finite evaluations, "
@@ -300,6 +328,8 @@ def run_experiment():
              alpha_final=np.array([final[s][0] for s in snrs]),
              beta_final=np.array([final[s][1] for s in snrs]),
              config=json.dumps(CFG),
+             # with --lbfgs: alpha, beta every LBFGS_RECORD L-BFGS iterations (NaN-padded per SNR)
+             **lbfgs_arrays(snrs, lbfgs_records),
              # the exact data each run was trained on, so 11_inverse_fdm_baseline.py can fit the same data
              u_data=np.array([noisy_u[s] for s in snrs]),
              v_data=np.array([noisy_v[s] for s in snrs]))
