@@ -10,7 +10,8 @@ squares to the same data. Writes into results/paper_figs/:
   fig_snr_comparison.png -- recovered alpha, beta vs SNR: fPINN (paper setting), fPINN (balanced + L-BFGS), FDM-LS
 and prints the numbers used in the tables.
 
-Usage: python fig_noise_paper.py [--paper-results DIR] (default: results)
+Usage: python fig_noise_paper.py [--paper-results DIR] (default: results) [--no-fdm]
+(--no-fdm: Fig. 15 without the FDM + least-squares series, written as fig_snr_comparison_nofdm.png)
 """
 import builtins
 import glob
@@ -146,6 +147,9 @@ xs = np.arange(len(SNRS))
 series = [("paper", "fPINN, w_Data = 100 (original setting)", "s", "#7f7f7f", -0.15),
           ("balanced", "fPINN, w_Data = 1 + L-BFGS", "o", "#1f77b4", 0.0),
           ("fdm", "FDM + nonlinear least squares", "^", "#2ca02c", 0.15)]
+NO_FDM = "--no-fdm" in sys.argv  # Fig. 15 without the FDM + least-squares baseline
+if NO_FDM:
+    series = [(k, lab, mk, col, dx + 0.075) for k, lab, mk, col, dx in series if k != "fdm"]
 for j, (ax, true, name, tcol) in enumerate([(axs[0], TRUE[0], "Alpha", "k"), (axs[1], TRUE[1], "Beta", "r")]):
     for key, lab, mk, col, dx in series:
         m = [table[s][key][j][0] for s in SNRS]
@@ -161,6 +165,6 @@ for j, (ax, true, name, tcol) in enumerate([(axs[0], TRUE[0], "Alpha", "k"), (ax
 axs[0].set_ylim(-0.05, 1.0)
 axs[1].set_ylim(0.95, 2.0)
 plt.tight_layout()
-plt.savefig(f"{OUT}/fig_snr_comparison.png", dpi=300, bbox_inches="tight")
+plt.savefig(f"{OUT}/fig_snr_comparison{'_nofdm' if NO_FDM else ''}.png", dpi=300, bbox_inches="tight")
 plt.close()
 _print(f"\nfigures written to {OUT}/")
