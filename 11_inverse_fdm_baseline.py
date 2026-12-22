@@ -27,7 +27,7 @@ from scipy.optimize import least_squares
 
 from src.physics import PARAMS, INVERSE_GRID
 from src.fdm_solver import FDMSolver
-from src.utils import add_complex_gaussian_noise, ensure_results_dir
+from src.utils import add_complex_gaussian_noise, ensure_results_dir, RESULTS_DIR
 
 ensure_results_dir()
 P = {**PARAMS, **INVERSE_GRID}
@@ -77,7 +77,7 @@ def write_same_data_table(same_data):
         rows = np.array([v for (_, s), v in same_data.items() if s == snr])
         lines.append(f"| {label(snr)} | {len(rows)} | {ms(rows[:, 0])} | {ms(rows[:, 1])} | "
                      f"{ms(rows[:, 2])} | {ms(rows[:, 3])} |")
-    path = f"results/11_same_data{FPINN_SUFFIX}.md"
+    path = f"{RESULTS_DIR}/11_same_data{FPINN_SUFFIX}.md"
     with open(path, "w") as f:
         f.write("\n".join(lines) + "\n")
     print("\n" + "\n".join(lines) + f"\n(written to {path})")
@@ -91,7 +91,7 @@ def run_experiment():
 
     # 1. The exact data the fPINN saw, when script 05 has been run
     same_data = {}
-    for path in sorted(glob.glob(f"results/05_inverse_noise{FPINN_SUFFIX}_seed*.npz")):
+    for path in sorted(glob.glob(f"{RESULTS_DIR}/05_inverse_noise{FPINN_SUFFIX}_seed*.npz")):
         d = np.load(path)
         if "u_data" not in d:
             print(f"{path} has no saved data (run the current script 05 again); skipped")
@@ -135,7 +135,7 @@ def run_experiment():
               f"[{a.min():.4f}, {a.max():.4f}]   [{b.min():.4f}, {b.max():.4f}]")
     print(f"\nMedian fit time: {np.median(times):.2f} s (max {np.max(times):.2f} s)")
 
-    np.savez(f"results/11_inverse_fdm_baseline{FPINN_SUFFIX}.npz", snrs=np.array(SNRS),
+    np.savez(f"{RESULTS_DIR}/11_inverse_fdm_baseline{FPINN_SUFFIX}.npz", snrs=np.array(SNRS),
              alpha=np.array([est[s][:, 0] if len(est[s]) == N_REAL else np.repeat(est[s][0, 0], N_REAL) for s in SNRS]),
              beta=np.array([est[s][:, 1] if len(est[s]) == N_REAL else np.repeat(est[s][0, 1], N_REAL) for s in SNRS]),
              fit_times=np.array(times))
@@ -162,7 +162,7 @@ def run_experiment():
         ax.grid(True, alpha=0.4)
     axs[0].legend(fontsize=8)
     plt.tight_layout()
-    plt.savefig(f"results/11_inverse_fdm_baseline{FPINN_SUFFIX}.png", dpi=300, bbox_inches="tight")
+    plt.savefig(f"{RESULTS_DIR}/11_inverse_fdm_baseline{FPINN_SUFFIX}.png", dpi=300, bbox_inches="tight")
     plt.show()
 
 

@@ -3,7 +3,15 @@ import sys
 import numpy as np
 import torch
 
-RESULTS_DIR = "results"
+def _option(name, env, default):
+    """Value of a command-line option `name VALUE`, else of the environment variable `env`, else `default`."""
+    if name in sys.argv:
+        return sys.argv[sys.argv.index(name) + 1]
+    return os.environ.get(env) or default
+
+
+# Output directory of all scripts: --results-dir DIR or FPINN_RESULTS_DIR (default: results)
+RESULTS_DIR = _option("--results-dir", "FPINN_RESULTS_DIR", "results")
 
 def ensure_results_dir():
     """Creates the results directory (it is git-ignored, so a fresh clone does not have it)."""
@@ -27,26 +35,33 @@ def parse_seed(default=42):
     return default
 
 def select_device():
-    """Selects the compute device. Reverts PyTorch to CPU if CPU execution is forced."""
+    """Selects the compute device: --device cpu|mps|cuda|auto (or FPINN_DEVICE), default cpu.
+
+    "auto" picks CUDA, then MPS, then the CPU. --cpu (or FORCE_CPU=1) always selects the CPU.
+    """
+    name = _option("--device", "FPINN_DEVICE", "cpu")
     if "--cpu" in sys.argv or os.environ.get("FORCE_CPU", "").lower() in ("1", "true", "yes"):
-        if hasattr(torch, "set_default_device"):
-            torch.set_default_device("cpu")
-        return torch.device("cpu")
-    return torch.device("cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu")
+        name = "cpu"
+    if name == "auto":
+        name = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
+    if name == "cpu" and hasattr(torch, "set_default_device"):
+        torch.set_default_device("cpu")
+    return torch.device(name)
 
 def configure_precision(device):
-    """Configures global precision for PyTorch and DeepXDE based on the device."""
+    """Sets the precision of PyTorch and DeepXDE: --dtype float64|float32 (or FPINN_DTYPE), default float64.
+
+    MPS does not support float64, so on MPS the default is float32 and float64 is refused.
+    """
     import deepxde as dde
-    if device.type == "mps":
-        # Apple Silicon MPS does not support float64
-        dde.config.set_default_float("float32")
-        torch.set_default_dtype(torch.float32)
-        print("MPS detected. Precision set to float32.")
-    else:
-        # Default to float64 for better numerical stability in finite difference matrices
-        dde.config.set_default_float("float64")
-        torch.set_default_dtype(torch.float64)
-        print("Precision set to float64.")
+    name = _option("--dtype", "FPINN_DTYPE", "float32" if device.type == "mps" else "float64")
+    if name not in ("float32", "float64"):
+        raise SystemExit(f"--dtype must be float32 or float64, not {name}")
+    if device.type == "mps" and name == "float64":
+        raise SystemExit("MPS does not support float64: use --device cpu or --dtype float32")
+    dde.config.set_default_float(name)
+    torch.set_default_dtype(getattr(torch, name))
+    print(f"Device {device}, precision {name}, torch threads {torch.get_num_threads()}.")
 
 def set_reproducible(seed=42):
     """Sets all random seeds for reproducibility (Python, NumPy, PyTorch, DeepXDE)."""

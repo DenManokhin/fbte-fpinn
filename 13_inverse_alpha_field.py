@@ -42,8 +42,9 @@ from scipy.optimize import least_squares
 
 from src.physics import PARAMS, gaussian_ic, interior_mask
 from src.variable_order import solve_fdm_field
+from src.utils import RESULTS_DIR
 
-OUT = os.path.join("results", "13_alpha_field")
+OUT = os.path.join(RESULTS_DIR, "13_alpha_field")
 
 # Two profiles of alpha(x); --profile selects one.
 #   step: two tissues, alpha = 0.6 for x << 0.2 and 0.9 for x >> 0.2, smooth interface of width ~0.1.
@@ -356,7 +357,7 @@ def report(n_space, n_time, seeds):
             lines.append(f"| {'clean' if not np.isfinite(s) else int(s)} | {LABELS[m]} | {len(rs)} | "
                          f"{fmt([c['alpha_rmse'] for c in sc])} | {fmt([c['alpha_maxerr'] for c in sc])} | "
                          f"{fmt([c['beta_err'] for c in sc])} | {fmt([r['time'] for _, r in rs], 1)} |")
-    path = f"results/13_alpha_field_{PROFILE}_g{n_space}x{n_time}.md"
+    path = f"{RESULTS_DIR}/13_alpha_field_{PROFILE}_g{n_space}x{n_time}.md"
     with open(path, "w") as f:
         f.write("\n".join(lines) + "\n")
     print("\n".join(lines))
@@ -388,7 +389,7 @@ def report(n_space, n_time, seeds):
             handles.setdefault(lab, h)
     fig.legend(handles.values(), handles.keys(), loc="lower center", ncol=3, fontsize=8, frameon=False)
     fig.tight_layout(rect=(0, 0.1, 1, 1))
-    fig.savefig(f"results/13_alpha_field_{PROFILE}_g{n_space}x{n_time}.png", dpi=200, bbox_inches="tight")
+    fig.savefig(f"{RESULTS_DIR}/13_alpha_field_{PROFILE}_g{n_space}x{n_time}.png", dpi=200, bbox_inches="tight")
     print(f"Saved {path} and the figure")
 
 
@@ -402,6 +403,9 @@ def main():
     ap.add_argument("--profile", choices=list(PROFILES), default="step")
     ap.add_argument("--report", action="store_true", help="only build the table and figure from saved runs")
     ap.add_argument("--threads", type=int, default=0, help="torch threads (0: default)")
+    ap.add_argument("--device", choices=["cpu"], default="cpu", help="the script runs on the CPU only")
+    ap.add_argument("--dtype", choices=["float64"], default="float64", help="the script runs in float64 only")
+    ap.add_argument("--results-dir", default=None, help="output directory (default: results)")
     # fPINN training (defaults: equal weights + L-BFGS, the setting that is robust to noise for constant orders)
     ap.add_argument("--w-data", type=float, default=1.0)
     ap.add_argument("--w-pde", type=float, default=1.0)

@@ -1,4 +1,5 @@
 import os
+import sys
 import numpy as np
 import torch
 os.environ["DDE_BACKEND"] = "pytorch"
@@ -9,15 +10,18 @@ from src.physics import PARAMS
 from src.fdm_solver import FDMSolver
 from src.reference import reference_solution, REFINE_X, REFINE_T
 from src.models import ForwardGridData
-from src.utils import select_device, set_reproducible, configure_precision, calculate_metrics, save_metrics_to_csv, ensure_results_dir
+from src.utils import select_device, set_reproducible, configure_precision, calculate_metrics, save_metrics_to_csv, ensure_results_dir, RESULTS_DIR, parse_seed
 
 device = select_device()
 configure_precision(device)
-set_reproducible(42)
+SEED = parse_seed(42)
+set_reproducible(SEED)
+# --seed N writes the metrics with a _seed{N} suffix; without it the file names are those of the paper
+SUFFIX = f"_seed{SEED}" if "--seed" in sys.argv else ""
 ensure_results_dir()
 
 def run_experiment():
-    print(f"Using compute device: {device}")
+    print(f"Using compute device: {device}, seed {SEED}")
     
     # 1. Get FDM Solution
     fdm = FDMSolver(PARAMS)
@@ -71,7 +75,7 @@ def run_experiment():
     axs[1, 2].set_title(f"Absolute Error (Max: {np.max(v_err):.4f})")
 
     plt.tight_layout()
-    plt.savefig("results/02_fig4_forward_vs_fdm.png", dpi=300, bbox_inches="tight")
+    plt.savefig(f"{RESULTS_DIR}/02_fig4_forward_vs_fdm{SUFFIX}.png", dpi=300, bbox_inches="tight")
     plt.show()
 
     print("\n--- Evaluation Metrics (vs FDM) ---")
@@ -86,8 +90,8 @@ def run_experiment():
         print(f"  {name}: {val:.4e}")
     print("-----------------------------------\n")
 
-    save_metrics_to_csv(u_metrics, v_metrics, "results/metrics_02_forward_vs_fdm.csv")
-    print("Metrics saved to results/metrics_02_forward_vs_fdm.csv")
+    save_metrics_to_csv(u_metrics, v_metrics, f"{RESULTS_DIR}/metrics_02_forward_vs_fdm{SUFFIX}.csv")
+    print(f"Metrics saved to {RESULTS_DIR}/metrics_02_forward_vs_fdm{SUFFIX}.csv")
 
     # 5. Both solutions against a dense-grid reference. The fPINN residual uses the same discrete
     # operators on the same grid as the FDM solver, so the comparison above only shows how well the
@@ -101,7 +105,7 @@ def run_experiment():
         print(f"--- {name} (reference: FDM on the {REFINE_X}x/{REFINE_T}x refined grid) ---")
         print(f"  RelL2 u {u_metrics['RelL2']:.4e}  v {v_metrics['RelL2']:.4e}; "
               f"MaxAbs u {u_metrics['MaxAbs']:.4e}  v {v_metrics['MaxAbs']:.4e}")
-        save_metrics_to_csv(u_metrics, v_metrics, f"results/metrics_02_{name}.csv")
+        save_metrics_to_csv(u_metrics, v_metrics, f"{RESULTS_DIR}/metrics_02_{name}{SUFFIX}.csv")
 
 if __name__ == "__main__":
     run_experiment()

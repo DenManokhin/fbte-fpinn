@@ -23,6 +23,7 @@ study robustness to noise; any non-default option writes to results/05_inverse_n
 import argparse
 import json
 import os
+import time
 import numpy as np
 import torch
 os.environ["DDE_BACKEND"] = "pytorch"
@@ -33,7 +34,7 @@ from src.physics import PARAMS, INVERSE_GRID, fbte_residual, interior_mask, gaus
 from src.fdm_solver import FDMSolver
 from src.models import InverseGridData
 from src.matrices import torch_riesz_matrix, torch_l1_matrix
-from src.utils import add_complex_gaussian_noise, select_device, set_reproducible, configure_precision, ensure_results_dir, parse_seed
+from src.utils import add_complex_gaussian_noise, select_device, set_reproducible, configure_precision, ensure_results_dir, parse_seed, RESULTS_DIR
 
 PAPER = dict(w_data=100.0, w_pde=1.0, w_pde_start=None, stage1=5000, stage2=15000, lbfgs=0, width=40, depth=3,
              l2=0.0, ic_bc=0.0, val_frac=0.0)
@@ -45,6 +46,9 @@ def parse_options():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--cpu", action="store_true")
+    ap.add_argument("--device", default="cpu", help="cpu (default), mps, cuda or auto")
+    ap.add_argument("--dtype", default=None, help="float64 (default; float32 on MPS) or float32")
+    ap.add_argument("--results-dir", default=None, help="output directory (default: results)")
     ap.add_argument("--w-data", type=float, default=PAPER["w_data"])
     ap.add_argument("--w-pde", type=float, default=PAPER["w_pde"])
     ap.add_argument("--w-pde-start", type=float, default=PAPER["w_pde_start"])
@@ -125,6 +129,7 @@ def run_experiment():
     final = {}
     lbfgs_records = {}  # snr -> [(L-BFGS iteration, alpha, beta)], with --lbfgs
     noisy_u, noisy_v = {}, {}
+    diag = {}  # snr -> final losses and errors of the trained network (see below)
 
     # Points held out of the data loss for early stopping (same split for every SNR)
     val_mask = np.zeros(len(grid_np), dtype=bool)
@@ -134,6 +139,7 @@ def run_experiment():
 
     for snr in snrs:
         print(f"\n--- Testing with {label(snr)} ---")
+        t_start = time.perf_counter()
         u_noisy, v_noisy = noise[snr]
         noisy_u[snr], noisy_v[snr] = u_noisy, v_noisy
         y_patient = np.hstack((u_noisy.flatten()[:, None], v_noisy.flatten()[:, None])).astype(dde.config.real(np))
@@ -315,11 +321,30 @@ def run_experiment():
         else:
             final[snr] = (alpha_history[-1], beta_history[-1])
 
+        # Final unweighted losses of the trained network on all grid points, the data loss relative to the
+        # noise variance (about 1 when the network fits the signal and not the noise, < 1 when it fits the
+        # noise) and the relative L2 error of the network output against the clean solution
+        p0 = next(model_inv.net.parameters())
+        with torch.no_grad():
+            g = torch.as_tensor(grid_np, device=p0.device, dtype=p0.dtype)
+            out_t = model_inv.net(g)
+            l_data, l_pde = (v.item() for v in data_inv.losses(
+                torch.as_tensor(y_patient, device=p0.device, dtype=p0.dtype), out_t, None, g, model_inv)[:2])
+        out = out_t.cpu().numpy()
+        sigma = float(np.max(np.hypot(u_fdm, v_fdm)) / snr) if np.isfinite(snr) else 0.0
+        l_data_all = float(np.mean((out - y_patient) ** 2))
+        diag[snr] = dict(loss_data=l_data_all, loss_data_train=l_data, loss_pde=l_pde, sigma=sigma,
+                         data_over_sigma2=l_data_all / sigma ** 2 if sigma > 0 else np.nan,
+                         rel_l2_u=float(np.linalg.norm(out[:, 0] - u_fdm.ravel()) / np.linalg.norm(u_fdm)),
+                         rel_l2_v=float(np.linalg.norm(out[:, 1] - v_fdm.ravel()) / np.linalg.norm(v_fdm)),
+                         time_s=time.perf_counter() - t_start)
+        print("Final:", {k: f"{v:.4g}" for k, v in diag[snr].items()})
+
         all_alpha_history[snr] = alpha_history
         all_beta_history[snr] = beta_history
         print(f"Final Alpha: {final[snr][0]:.4f}, Final Beta: {final[snr][1]:.4f}")
 
-    np.savez(f"results/05_inverse_noise{SUFFIX}_seed{SEED}.npz",
+    np.savez(f"{RESULTS_DIR}/05_inverse_noise{SUFFIX}_seed{SEED}.npz",
              snrs=np.array(snrs),
              alpha=np.array([all_alpha_history[s] for s in snrs]),
              beta=np.array([all_beta_history[s] for s in snrs]),
@@ -328,6 +353,9 @@ def run_experiment():
              alpha_final=np.array([final[s][0] for s in snrs]),
              beta_final=np.array([final[s][1] for s in snrs]),
              config=json.dumps(CFG),
+             **{k: np.array([diag[s][k] for s in snrs]) for k in diag[snrs[0]]},
+             device=str(device), dtype=str(torch.get_default_dtype()).replace("torch.", ""),
+             torch_threads=torch.get_num_threads(), torch_version=torch.__version__,
              # with --lbfgs: alpha, beta every LBFGS_RECORD L-BFGS iterations (NaN-padded per SNR)
              **lbfgs_arrays(snrs, lbfgs_records),
              # the exact data each run was trained on, so 11_inverse_fdm_baseline.py can fit the same data
@@ -345,7 +373,7 @@ def run_experiment():
     plt.ylabel("Transverse Magnetization (|M|)")
     plt.legend()
     plt.grid(True)
-    plt.savefig(f"results/05_fig12_noisy_data{SUFFIX}_seed{SEED}.png", dpi=300, bbox_inches="tight")
+    plt.savefig(f"{RESULTS_DIR}/05_fig12_noisy_data{SUFFIX}_seed{SEED}.png", dpi=300, bbox_inches="tight")
 
     # Plotting
     fig, axs = plt.subplots(1, 2, figsize=(14, 5))
@@ -368,7 +396,7 @@ def run_experiment():
     axs[1].grid(True)
 
     plt.tight_layout()
-    plt.savefig(f"results/05_fig8_9_inverse_noise{SUFFIX}_seed{SEED}.png", dpi=300, bbox_inches="tight")
+    plt.savefig(f"{RESULTS_DIR}/05_fig8_9_inverse_noise{SUFFIX}_seed{SEED}.png", dpi=300, bbox_inches="tight")
     plt.show()
 
 if __name__ == "__main__":

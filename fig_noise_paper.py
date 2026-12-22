@@ -25,10 +25,10 @@ import torch
 from src.fdm_solver import FDMSolver
 from src.matrices import torch_l1_matrix, torch_riesz_matrix
 from src.physics import PARAMS, INVERSE_GRID, fbte_residual, interior_mask
-from src.utils import add_complex_gaussian_noise
+from src.utils import add_complex_gaussian_noise, RESULTS_DIR
 
-PAPER_DIR = sys.argv[sys.argv.index("--paper-results") + 1] if "--paper-results" in sys.argv else "results"
-OUT = "results/paper_figs"
+PAPER_DIR = sys.argv[sys.argv.index("--paper-results") + 1] if "--paper-results" in sys.argv else RESULTS_DIR
+OUT = f"{RESULTS_DIR}/paper_figs"
 os.makedirs(OUT, exist_ok=True)
 P = {**PARAMS, **INVERSE_GRID}
 TRUE = (P["ALPHA"], P["BETA"])
@@ -98,7 +98,7 @@ plt.savefig(f"{OUT}/fig_residual_landscape.png", dpi=300, bbox_inches="tight")
 plt.close()
 
 # 2. Trajectories with balanced weights + L-BFGS (mean ± std over seeds 1-5)
-files = sorted(glob.glob("results/05_inverse_noise_wd1_lbfgs_seed*.npz"))
+files = sorted(glob.glob(f"{RESULTS_DIR}/05_inverse_noise_wd1_lbfgs_seed*.npz"))
 runs = [np.load(f) for f in files]
 snr_order = list(runs[0]["snrs"])
 fig, axs = plt.subplots(1, 2, figsize=(14, 5))

@@ -20,10 +20,10 @@ from scipy.integrate import quad
 from src.fdm_solver import FDMSolver
 from src.physics import PARAMS
 from src.reference import REFINE_T, REFINE_X, reference_error_estimate, reference_solution, rel_l2, solve_refined
-from src.utils import ensure_results_dir
+from src.utils import ensure_results_dir, RESULTS_DIR
 
-OUT_MD = "results/12_fdm_convergence.md"
-OUT_PNG = "results/12_fdm_convergence.png"
+OUT_MD = f"{RESULTS_DIR}/12_fdm_convergence.md"
+OUT_PNG = f"{RESULTS_DIR}/12_fdm_convergence.png"
 
 
 def solve(**overrides):

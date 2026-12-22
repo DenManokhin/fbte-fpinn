@@ -1,4 +1,5 @@
 import os
+import time
 import numpy as np
 import torch
 os.environ["DDE_BACKEND"] = "pytorch"
@@ -9,7 +10,7 @@ from src.physics import PARAMS, INVERSE_GRID, fbte_residual, interior_mask
 from src.fdm_solver import FDMSolver
 from src.models import InverseGridData
 from src.matrices import torch_riesz_matrix, torch_l1_matrix
-from src.utils import select_device, set_reproducible, configure_precision, ensure_results_dir, parse_seed
+from src.utils import select_device, set_reproducible, configure_precision, ensure_results_dir, parse_seed, RESULTS_DIR
 
 device = select_device()
 configure_precision(device)
@@ -23,6 +24,7 @@ P = {**PARAMS, **INVERSE_GRID}
 def run_experiment(multi_stage=True):
     print(f"--- Inverse Problem (Multi-stage={multi_stage}, grid {P['N_SPACE']}x{P['N_TIME']}, seed={SEED}) ---")
 
+    t_start = time.perf_counter()
     # 1. Generate Synthetic Patient Scan using FDM as ground truth
     fdm = FDMSolver(P)
     x_g, t_g, u_fdm, v_fdm = fdm.solve()
@@ -85,9 +87,11 @@ def run_experiment(multi_stage=True):
         model_inv.train(iterations=20000, callbacks=[RecordVars()], batch_size=len(grid_np))
 
     stage = "multi" if multi_stage else "single"
-    np.savez(f"results/04_inverse_{stage}_seed{SEED}.npz",
+    np.savez(f"{RESULTS_DIR}/04_inverse_{stage}_seed{SEED}.npz",
              alpha=np.array(alpha_history), beta=np.array(beta_history),
-             alpha_true=P["ALPHA"], beta_true=P["BETA"])
+             alpha_true=P["ALPHA"], beta_true=P["BETA"], time_s=time.perf_counter() - t_start,
+             device=str(device), dtype=str(torch.get_default_dtype()).replace("torch.", ""),
+             torch_threads=torch.get_num_threads(), torch_version=torch.__version__)
 
     # Plotting
     print(f"\nFINAL RECOVERY:\nAlpha: {alpha_history[-1]:.4f} (True: {P['ALPHA']})\nBeta:  {beta_history[-1]:.4f} (True: {P['BETA']})")
@@ -102,7 +106,7 @@ def run_experiment(multi_stage=True):
     plt.ylabel("Value")
     plt.legend()
     plt.grid(True)
-    plt.savefig(f"results/04_inverse_{stage}_seed{SEED}.png", dpi=300, bbox_inches="tight")
+    plt.savefig(f"{RESULTS_DIR}/04_inverse_{stage}_seed{SEED}.png", dpi=300, bbox_inches="tight")
     plt.show()
 
 if __name__ == "__main__":
