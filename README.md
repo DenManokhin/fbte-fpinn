@@ -48,6 +48,7 @@ Every script is run from the repository root and writes its figures and tables i
 | `11_inverse_fdm_baseline.py` | – | Baseline for the inverse problem: FDM + nonlinear least squares, on the data of script 05 (`--fpinn TAG` for a non-default setting) and over 50 noise realisations per SNR (`--realisations N`) |
 | `12_fdm_convergence.py` | – | Convergence of the FDM baseline in t and x, error of the 64 × 100 FDM solution against the dense reference, check against the exact solution for G = 0 |
 | `sweep_noise.py` | – | Runs script 05 with several training settings and seeds in parallel |
+| `13_inverse_alpha_field.py` | – | Inverse problem with a spatially varying order α(x): fPINN vs FDM + least squares (see below) |
 
 Command line options:
 
@@ -96,6 +97,51 @@ FDM-LS is fitted to the same noisy data as the fPINN:
 | SNR 5 | 0.001 ± 0.000, 1.001 ± 0.000 | 0.755 ± 0.098, 1.501 ± 0.135 | 0.792 ± 0.071, 1.587 ± 0.096 |
 
 ¹ seeds 42, 1–4 (`results/table_inverse.csv`); the noise for a seed is the same in all settings.
+
+### Spatially varying order α(x) (script 13)
+
+For two unknown numbers (α, β), FDM + least squares (script 11) is more accurate and faster than the fPINN.
+Script 13 checks whether this changes when α is a field α(x) and β an unknown number, on a 32 × 50 grid
+(30 unknown values of α for least squares), with the same noisy data for every method:
+
+```bash
+python 13_inverse_alpha_field.py --method ls    --profile step --seeds 1 2 3 4 5   # ~5 min on one core
+python 13_inverse_alpha_field.py --method fpinn --profile step --seeds 1 2 3 4 5   # ~4 min per run and SNR
+python 13_inverse_alpha_field.py --report       --profile step                     # table + figure
+```
+
+`--profile step` is two tissues, α = 0.6 → 0.9 with a smooth interface at x = 0.2 (one tanh neuron, so it
+suits the α network); `--profile bump` is a lesion, α = 0.85 with a Gaussian dip to 0.6 at x = 0.1.
+The fPINN does not use the initial or boundary conditions. FDM + least squares has variants with α per node
+(no regularisation; first-difference smoothing with λ chosen by GCV; the same with the initial condition
+taken from the noisy first frame or fitted as extra unknowns), the λ with the smallest α error (oracle) and
+the true 4-parameter family of α(x).
+
+RMSE of α(x) on |x| ≤ 0.5, mean ± std over seeds 1–5 (fPINN: Adam 5000 + 5000 iterations, then L-BFGS):
+
+| Profile | SNR | fPINN | LS per node | LS + smoothing (GCV) | same, IC fitted | LS oracle λ | LS true family |
+|---|---|---|---|---|---|---|---|
+| step | clean | 0.029 ± 0.011 | 0.000 | – | – | – | 0.000 |
+| step | 50 | 0.028 ± 0.009 | 0.073 ± 0.023 | **0.013 ± 0.003** | 0.016 ± 0.004 | 0.012 | 0.009 |
+| step | 20 | **0.023 ± 0.007** | 0.175 ± 0.048 | 0.046 ± 0.044 | 0.047 ± 0.048 | 0.022 | 0.017 |
+| step | 10 | 0.037 ± 0.013 | 0.178 ± 0.029 | **0.035 ± 0.016** | 0.061 ± 0.040 | 0.032 | 0.051 |
+| bump | clean | 0.053 ± 0.015 | 0.000 | – | – | – | 0.000 |
+| bump | 50 | 0.063 ± 0.021 | 0.072 ± 0.014 | **0.020 ± 0.004** | 0.026 ± 0.009 | 0.015 | 0.012 |
+| bump | 20 | 0.061 ± 0.016 | 0.156 ± 0.027 | **0.045 ± 0.017** | 0.053 ± 0.035 | 0.036 | 0.027 |
+| bump | 10 | 0.074 ± 0.014 | 0.176 ± 0.030 | **0.054 ± 0.012** | 0.068 ± 0.036 | 0.045 | 0.075 |
+
+β is recovered to about ±0.01–0.02 by all methods. One fPINN run takes about 4 min on one CPU thread,
+a least-squares fit 1–5 s and the whole λ path with GCV 10–40 s.
+
+What this shows: without regularisation, least squares with α per node fails under noise, and the fPINN does
+not. With a smoothness penalty and λ from GCV, least squares is as accurate as the fPINN or more accurate,
+and the fPINN is clearly ahead only for the step at SNR 20, where GCV picked a too small λ for 2 of 5 seeds.
+The fPINN has an error floor of 0.03–0.05 even on clean data, because the optimisation does not converge
+to the exact discrete solution. In this 1D setting the fPINN therefore has no accuracy advantage.
+Its remaining advantages are structural: no λ to choose, no initial condition needed, and a training cost
+that does not depend on the number of unknown values of α (least squares with a finite-difference Jacobian
+needs one FDM solve per unknown per iteration, which matters for α per voxel in 2D/3D unless an adjoint
+gradient is used). These were not tested here.
 
 ## Conventions
 
