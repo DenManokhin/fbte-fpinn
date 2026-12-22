@@ -283,7 +283,24 @@ def report():
             md.append(f"| {k[1]:g}, {k[2]:g} | {k[3]} | {k[4]} | {len(g)} | {a.mean():+.4f} ± {sd(a):.4f} | "
                       f"{b.mean():+.4f} ± {sd(b):.4f} | "
                       + (f"{D.mean():+.4f} ± {sd(D):.4f} | " if d_mode == "Dfit" else "")
-                      + f"{corr:+.2f} | {ratio:.3f} | {tmed:.1f} |")
+                      + f"{corr:+.2f} | {ratio:.3f} | {tmed:.3g} |")
+        # pooled correlation: deviations from each pair's mean, pooled over the pairs (n = 4 x seeds)
+        md += ["", "Pooled corr(alpha, beta): deviations of the estimates from the mean of their (alpha, beta, SNR) "
+               "group, pooled over the four pairs:", "", "| SNR | method | n | pooled corr(alpha, beta) |",
+               "|---|---|---|---|"]
+        for snr in sorted({k[3] for k in keys}, key=snr_key):
+            for method in ["fpinn", "ls"]:
+                da, db = [], []
+                for k in keys:
+                    if k[3] == snr and k[4] == method:
+                        a = np.array([r["alpha"] for r in groups[k]])
+                        b = np.array([r["beta"] for r in groups[k]])
+                        da += list(a - a.mean())
+                        db += list(b - b.mean())
+                if len(da) > 2 and np.std(da) > 1e-12 and np.std(db) > 1e-12:
+                    c = float(np.corrcoef(da, db)[0, 1])
+                    md.append(f"| {snr} | {method} | {len(da)} | {c:+.2f} |")
+                    csv_lines.append(f"{d_mode},pooled,pooled,{snr},{method},{len(da)},,,,,,,{c:.4g},,")
         md.append("")
     env = rows[0].get("env", {})
     md.append(f"Environment: {env}")
