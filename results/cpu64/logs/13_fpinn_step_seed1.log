@@ -1,0 +1,4 @@
+seed 1 SNR inf fpinn       alpha RMSE 0.0204 max 0.0359 beta 1.5959 chi2 nan time 245.4s
+seed 1 SNR  50 fpinn       alpha RMSE 0.0179 max 0.0272 beta 1.6017 chi2 1.020 time 272.6s
+seed 1 SNR  20 fpinn       alpha RMSE 0.0149 max 0.0282 beta 1.6161 chi2 0.998 time 260.4s
+seed 1 SNR  10 fpinn       alpha RMSE 0.0229 max 0.0402 beta 1.5630 chi2 1.003 time 269.3s

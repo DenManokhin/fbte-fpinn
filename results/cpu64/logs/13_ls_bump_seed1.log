@@ -1,0 +1,20 @@
+seed 1 SNR inf ls_nodal    alpha RMSE 0.0000 max 0.0000 beta 1.6000 chi2 nan time 0.2s
+seed 1 SNR inf ls_param    alpha RMSE 0.0000 max 0.0000 beta 1.6000 chi2 nan time 0.4s
+seed 1 SNR  50 ls_nodal    alpha RMSE 0.0822 max 0.1469 beta 1.5968 chi2 1.006 time 1.0s
+seed 1 SNR  50 ls_tikh     alpha RMSE 0.0177 max 0.0302 beta 1.6024 chi2 1.011 lam=3.2e-01 time 6.3s
+seed 1 SNR  50 ls_oracle   alpha RMSE 0.0142 max 0.0235 beta 1.6017 chi2 1.010 lam=1.0e-01 time 6.3s
+seed 1 SNR  50 ls_tikh_ic  alpha RMSE 0.0263 max 0.0487 beta 1.6068 chi2 1.004 lam=3.2e-01 time 5.6s
+seed 1 SNR  50 ls_tikh_icfit alpha RMSE 0.0238 max 0.0387 beta 1.6012 chi2 0.997 lam=3.2e-01 time 20.8s
+seed 1 SNR  50 ls_param    alpha RMSE 0.0106 max 0.0204 beta 1.6014 chi2 nan time 0.4s
+seed 1 SNR  20 ls_nodal    alpha RMSE 0.1277 max 0.2858 beta 1.6088 chi2 0.997 time 2.7s
+seed 1 SNR  20 ls_tikh     alpha RMSE 0.0422 max 0.0786 beta 1.6165 chi2 0.999 lam=1.0e+00 time 7.1s
+seed 1 SNR  20 ls_oracle   alpha RMSE 0.0422 max 0.0786 beta 1.6165 chi2 0.999 lam=1.0e+00 time 7.1s
+seed 1 SNR  20 ls_tikh_ic  alpha RMSE 0.0693 max 0.1152 beta 1.6205 chi2 0.983 lam=1.0e-01 time 7.8s
+seed 1 SNR  20 ls_tikh_icfit alpha RMSE 0.0425 max 0.0822 beta 1.6203 chi2 0.975 lam=1.0e+00 time 21.1s
+seed 1 SNR  20 ls_param    alpha RMSE 0.0363 max 0.0760 beta 1.6153 chi2 nan time 0.5s
+seed 1 SNR  10 ls_nodal    alpha RMSE 0.1603 max 0.3621 beta 1.5517 chi2 1.006 time 3.3s
+seed 1 SNR  10 ls_tikh     alpha RMSE 0.0636 max 0.1221 beta 1.5691 chi2 1.008 lam=1.0e+00 time 12.0s
+seed 1 SNR  10 ls_oracle   alpha RMSE 0.0632 max 0.1211 beta 1.5755 chi2 1.009 lam=3.2e+00 time 12.0s
+seed 1 SNR  10 ls_tikh_ic  alpha RMSE 0.0852 max 0.1577 beta 1.6050 chi2 1.000 lam=3.2e-01 time 12.1s
+seed 1 SNR  10 ls_tikh_icfit alpha RMSE 0.0561 max 0.0989 beta 1.5668 chi2 0.992 lam=1.0e+00 time 29.0s
+seed 1 SNR  10 ls_param    alpha RMSE 0.0563 max 0.0965 beta 1.5687 chi2 nan time 0.7s

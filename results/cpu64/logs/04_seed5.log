@@ -1,0 +1,150 @@
+Using backend: pytorch
+Other supported backends: tensorflow.compat.v1, tensorflow, jax, paddle.
+paddle supports more examples now and is recommended.
+Set the default float type to float64
+Device cpu, precision float64, torch threads 1.
+--- Inverse Problem (Multi-stage=False, grid 16x25, seed=5) ---
+[FDM] Generating True Solution (Alpha=0.8, Beta=1.6)...
+
+--- Single Stage Training (20k iters) ---
+Compiling model...
+'compile' took 0.000120 s
+
+Training model...
+
+Step      Train loss              Test loss               Test metric
+0         [6.03e+00, 1.52e+00]    [6.03e+00, 1.52e+00]    []  
+1000      [2.88e-02, 1.94e-02]    [2.88e-02, 1.94e-02]    []  
+Iter: 1000 | Alpha: 0.7482 | Beta: 1.3281
+2000      [1.51e-02, 1.03e-02]    [1.51e-02, 1.03e-02]    []  
+Iter: 2000 | Alpha: 0.8144 | Beta: 1.3609
+3000      [6.27e-03, 5.10e-03]    [6.27e-03, 5.10e-03]    []  
+Iter: 3000 | Alpha: 0.8173 | Beta: 1.4243
+4000      [3.74e-03, 3.26e-03]    [3.74e-03, 3.26e-03]    []  
+Iter: 4000 | Alpha: 0.8061 | Beta: 1.4862
+5000      [2.13e-03, 2.15e-03]    [2.13e-03, 2.15e-03]    []  
+Iter: 5000 | Alpha: 0.7972 | Beta: 1.5210
+6000      [1.59e-03, 1.58e-03]    [1.59e-03, 1.58e-03]    []  
+Iter: 6000 | Alpha: 0.7923 | Beta: 1.5418
+7000      [3.84e-03, 1.92e-03]    [3.84e-03, 1.92e-03]    []  
+Iter: 7000 | Alpha: 0.7912 | Beta: 1.5557
+8000      [9.23e-04, 9.51e-04]    [9.23e-04, 9.51e-04]    []  
+Iter: 8000 | Alpha: 0.7922 | Beta: 1.5659
+9000      [8.95e-04, 8.48e-04]    [8.95e-04, 8.48e-04]    []  
+Iter: 9000 | Alpha: 0.7933 | Beta: 1.5730
+10000     [7.11e-04, 7.35e-04]    [7.11e-04, 7.35e-04]    []  
+Iter: 10000 | Alpha: 0.7944 | Beta: 1.5775
+11000     [1.82e-03, 1.07e-03]    [1.82e-03, 1.07e-03]    []  
+Iter: 11000 | Alpha: 0.7950 | Beta: 1.5808
+12000     [5.09e-04, 5.91e-04]    [5.09e-04, 5.91e-04]    []  
+Iter: 12000 | Alpha: 0.7957 | Beta: 1.5829
+13000     [4.97e-04, 5.47e-04]    [4.97e-04, 5.47e-04]    []  
+Iter: 13000 | Alpha: 0.7960 | Beta: 1.5848
+14000     [4.36e-04, 4.94e-04]    [4.36e-04, 4.94e-04]    []  
+Iter: 14000 | Alpha: 0.7963 | Beta: 1.5863
+15000     [4.04e-03, 1.63e-03]    [4.04e-03, 1.63e-03]    []  
+Iter: 15000 | Alpha: 0.7965 | Beta: 1.5875
+16000     [3.26e-04, 4.14e-04]    [3.26e-04, 4.14e-04]    []  
+Iter: 16000 | Alpha: 0.7967 | Beta: 1.5885
+17000     [4.86e-04, 4.51e-04]    [4.86e-04, 4.51e-04]    []  
+Iter: 17000 | Alpha: 0.7969 | Beta: 1.5894
+18000     [1.18e-03, 6.21e-04]    [1.18e-03, 6.21e-04]    []  
+Iter: 18000 | Alpha: 0.7971 | Beta: 1.5901
+19000     [3.80e-04, 3.74e-04]    [3.80e-04, 3.74e-04]    []  
+Iter: 19000 | Alpha: 0.7972 | Beta: 1.5907
+20000     [2.56e-04, 3.27e-04]    [2.56e-04, 3.27e-04]    []  
+Iter: 20000 | Alpha: 0.7973 | Beta: 1.5912
+
+Best model at step 20000:
+  train loss: 5.83e-04
+  test loss: 5.83e-04
+  test metric: []
+
+'train' took 46.263652 s
+
+/Users/den/Documents/fpinn_experiments/fpinn_cpu64/04_fig6_7_inverse.py:110: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()
+
+FINAL RECOVERY:
+Alpha: 0.7973 (True: 0.8)
+Beta:  1.5912 (True: 1.6)
+--- Inverse Problem (Multi-stage=True, grid 16x25, seed=5) ---
+[FDM] Generating True Solution (Alpha=0.8, Beta=1.6)...
+
+--- Stage 1: Warmup (LR 1e-3, 5k iters) ---
+Compiling model...
+'compile' took 0.000099 s
+
+Training model...
+
+Step      Train loss              Test loss               Test metric
+0         [5.95e+00, 0.00e+00]    [5.95e+00, 0.00e+00]    []  
+1000      [3.55e-02, 0.00e+00]    [3.55e-02, 0.00e+00]    []  
+Iter: 1000 | Alpha: 0.5000 | Beta: 1.5000
+2000      [1.73e-02, 0.00e+00]    [1.73e-02, 0.00e+00]    []  
+Iter: 2000 | Alpha: 0.5000 | Beta: 1.5000
+3000      [8.32e-03, 0.00e+00]    [8.32e-03, 0.00e+00]    []  
+Iter: 3000 | Alpha: 0.5000 | Beta: 1.5000
+4000      [4.75e-03, 0.00e+00]    [4.75e-03, 0.00e+00]    []  
+Iter: 4000 | Alpha: 0.5000 | Beta: 1.5000
+5000      [2.86e-03, 0.00e+00]    [2.86e-03, 0.00e+00]    []  
+Iter: 5000 | Alpha: 0.5000 | Beta: 1.5000
+
+Best model at step 5000:
+  train loss: 2.86e-03
+  test loss: 2.86e-03
+  test metric: []
+
+'train' took 9.001420 s
+
+
+--- Stage 2: Acceleration (LR 1e-3, 15k iters) ---
+Compiling model...
+'compile' took 0.000109 s
+
+Training model...
+
+Step      Train loss              Test loss               Test metric
+5000      [2.86e-03, 2.95e-02]    [2.86e-03, 2.95e-02]    []  
+6000      [3.00e-03, 5.32e-03]    [3.00e-03, 5.32e-03]    []  
+Iter: 6000 | Alpha: 0.6958 | Beta: 1.4471
+7000      [1.54e-03, 2.06e-03]    [1.54e-03, 2.06e-03]    []  
+Iter: 7000 | Alpha: 0.7774 | Beta: 1.5273
+8000      [1.09e-03, 1.39e-03]    [1.09e-03, 1.39e-03]    []  
+Iter: 8000 | Alpha: 0.8031 | Beta: 1.5568
+9000      [1.08e-03, 1.19e-03]    [1.08e-03, 1.19e-03]    []  
+Iter: 9000 | Alpha: 0.8079 | Beta: 1.5698
+10000     [2.07e-03, 1.22e-03]    [2.07e-03, 1.22e-03]    []  
+Iter: 10000 | Alpha: 0.8065 | Beta: 1.5778
+11000     [5.37e-04, 6.74e-04]    [5.37e-04, 6.74e-04]    []  
+Iter: 11000 | Alpha: 0.8045 | Beta: 1.5828
+12000     [4.64e-04, 5.63e-04]    [4.64e-04, 5.63e-04]    []  
+Iter: 12000 | Alpha: 0.8030 | Beta: 1.5860
+13000     [7.55e-04, 6.10e-04]    [7.55e-04, 6.10e-04]    []  
+Iter: 13000 | Alpha: 0.8020 | Beta: 1.5880
+14000     [3.05e-04, 4.22e-04]    [3.05e-04, 4.22e-04]    []  
+Iter: 14000 | Alpha: 0.8014 | Beta: 1.5896
+15000     [1.40e-03, 7.48e-04]    [1.40e-03, 7.48e-04]    []  
+Iter: 15000 | Alpha: 0.8007 | Beta: 1.5907
+16000     [1.86e-03, 7.65e-04]    [1.86e-03, 7.65e-04]    []  
+Iter: 16000 | Alpha: 0.8003 | Beta: 1.5915
+17000     [4.24e-04, 3.75e-04]    [4.24e-04, 3.75e-04]    []  
+Iter: 17000 | Alpha: 0.8002 | Beta: 1.5922
+18000     [5.77e-04, 4.67e-04]    [5.77e-04, 4.67e-04]    []  
+Iter: 18000 | Alpha: 0.7998 | Beta: 1.5929
+19000     [4.45e-04, 3.51e-04]    [4.45e-04, 3.51e-04]    []  
+Iter: 19000 | Alpha: 0.7998 | Beta: 1.5934
+20000     [1.94e-04, 2.76e-04]    [1.94e-04, 2.76e-04]    []  
+Iter: 20000 | Alpha: 0.7996 | Beta: 1.5939
+
+Best model at step 20000:
+  train loss: 4.70e-04
+  test loss: 4.70e-04
+  test metric: []
+
+'train' took 26.625825 s
+
+
+FINAL RECOVERY:
+Alpha: 0.7996 (True: 0.8)
+Beta:  1.5939 (True: 1.6)
