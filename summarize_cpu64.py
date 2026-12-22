@@ -266,6 +266,8 @@ def exp2(args):
     for name, tag, title in EXP2:
         new = load05(OUT, tag, SEEDS)
         olds = load05(args.old_noise, tag, SEEDS + [42]) if tag else load05(args.old, "", SEEDS + [42])
+        if not olds and tag:  # the tuning runs of PR #5, seed 42 only
+            olds = load05(f"{args.old_noise}/tuning_seed42", tag, [42])
         for snr in [10.0, 5.0]:
             sel = {s: d for s, d in new.items() if snr in [float(x) for x in d["snrs"]]}
             if not sel:
@@ -288,8 +290,9 @@ def exp2(args):
         w.writerow(["modification", "snr", "seeds", "alpha_mean", "alpha_sd", "beta_mean", "beta_sd",
                     "data_over_sigma2_mean", "data_over_sigma2_sd", "rel_l2_u_mean", "time_s_median"])
         w.writerows(rows)
-    lines += ["", "MPS columns: old runs of the noise study (Adam on MPS float32; seeds in brackets; most modifications "
-              "were only run on seed 42 there).", ""]
+    lines += ["", "MPS columns: old runs of the noise study (Adam on MPS float32, L-BFGS on the CPU in float64; seeds in "
+              "brackets). The other modifications were only run on seed 42 on MPS (tuning runs of PR #5), a seed "
+              "not among 1–5, so that value is a single run for orientation, not a same-seed comparison.", ""]
     with open(f"{OUT}/exp2_summary.md", "w") as f:
         f.write("\n".join(lines) + "\n")
     print("\n".join(lines))
