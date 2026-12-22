@@ -1,4 +1,6 @@
 import os
+import sys
+import time
 import math
 import numpy as np
 import torch
@@ -8,15 +10,19 @@ import matplotlib.pyplot as plt
 from src.physics import PARAMS, fbte_residual, interior_mask
 from src.matrices import torch_riesz_matrix, torch_l1_matrix
 from src.models import MMSData
-from src.utils import select_device, set_reproducible, calculate_metrics, save_metrics_to_csv, configure_precision, ensure_results_dir
+from src.utils import select_device, set_reproducible, calculate_metrics, save_metrics_to_csv, configure_precision, ensure_results_dir, RESULTS_DIR, parse_seed
 
 device = select_device()
 configure_precision(device)
-set_reproducible(42)
+SEED = parse_seed(42)
+set_reproducible(SEED)
+# --seed N writes the outputs with a _seed{N} suffix; without it the file names are those of the paper
+SUFFIX = f"_seed{SEED}" if "--seed" in sys.argv else ""
 ensure_results_dir()
 
 def run_experiment():
-    print("--- Starting MMS Verification ---")
+    print(f"--- Starting MMS Verification (device {device}, {torch.get_default_dtype()}, seed {SEED}) ---")
+    t_start = time.perf_counter()
     
     # Grid Setup
     x_vals = np.linspace(PARAMS["X_RANGE"][0], PARAMS["X_RANGE"][1], PARAMS["N_SPACE"])
@@ -81,8 +87,12 @@ def run_experiment():
         print(f"  {name}: {val:.4e}")
     print("--------------------------\n")
 
-    save_metrics_to_csv(u_metrics, v_metrics, "results/metrics_01_manufactured.csv")
-    print("Metrics saved to results/metrics_01_manufactured.csv")
+    save_metrics_to_csv(u_metrics, v_metrics, f"{RESULTS_DIR}/metrics_01_manufactured{SUFFIX}.csv")
+    print(f"Metrics saved to {RESULTS_DIR}/metrics_01_manufactured{SUFFIX}.csv")
+    np.savez(f"{RESULTS_DIR}/01_manufactured{SUFFIX}.npz", u_pred=u_pred, v_pred=v_pred, u_exact=u_true_np,
+             v_exact=v_true_np, time_s=time.perf_counter() - t_start, device=str(device),
+             dtype=str(torch.get_default_dtype()).replace("torch.", ""), torch_threads=torch.get_num_threads(),
+             torch_version=torch.__version__)
 
     fig, axs = plt.subplots(2, 3, figsize=(15, 10))
 
@@ -109,7 +119,7 @@ def run_experiment():
     axs[1, 2].set_title(f"Absolute Error (Max: {np.max(v_err):.4f})")
 
     plt.tight_layout()
-    plt.savefig("results/01_fig3_manufactured.png", dpi=300, bbox_inches="tight")
+    plt.savefig(f"{RESULTS_DIR}/01_fig3_manufactured{SUFFIX}.png", dpi=300, bbox_inches="tight")
     plt.show()
 
 if __name__ == "__main__":
