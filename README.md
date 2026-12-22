@@ -49,6 +49,7 @@ Every script is run from the repository root and writes its figures and tables i
 | `12_fdm_convergence.py` | – | Convergence of the FDM baseline in t and x, error of the 64 × 100 FDM solution against the dense reference, check against the exact solution for G = 0 |
 | `sweep_noise.py` | – | Runs script 05 with several training settings and seeds in parallel |
 | `13_inverse_alpha_field.py` | – | Inverse problem with a spatially varying order α(x): fPINN vs FDM + least squares (see below) |
+| `16_memory_on_transport.py` | – | PGSE signal of four forms of the fractional Bloch–Torrey equation against a Monte Carlo CTRW: which terms carry the memory (`src/pgse.py`; NumPy, CPU float64) |
 
 Command line options:
 
