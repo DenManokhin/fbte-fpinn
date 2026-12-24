@@ -53,6 +53,7 @@ Every script is run from the repository root and writes its figures and tables i
 | `17_tracer_identifiability.py` | – | Synthetic test for a CSF tracer in the brain (1D fractional diffusion from the surface, `src/tracer.py`): recovery of α, β, D from four images, and effects that imitate β < 2 (NumPy, CPU float64) |
 | `18_tracer_fpinn.py` | – | fPINN (`src/tracer_fpinn.py`) against least squares on the same synthetic tracer data: α, β, D from four images with noise, with a parametric and with a free CSF curve (PyTorch, CPU float64) |
 | `19_gonzo_profiles.py` | – | Real data for the same model: mean concentration by depth under the brain surface in the Gonzo data set (doi 10.5281/zenodo.14266867, CC BY 4.0) and the noise of these profiles; downloads the needed files only (`src/gonzo.py`; `--data-dir` is required) |
+| `20_gonzo_orders.py` | – | Fits of normal and fractional diffusion to the profiles of script 19, with the folds of the cortex and the measured noise: does the tracer need β < 2? (NumPy, CPU float64) |
 
 Command line options:
 
