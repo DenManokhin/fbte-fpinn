@@ -65,17 +65,18 @@ def predict(theta, names, grid=FIT_GRID, **kw):
     return observe(c, grid["dx"])
 
 
-def fit(data, sigma, model, start=None):
+def fit(data, sigma, model, start=None, grid=FIT_GRID):
     """Least squares; returns the estimates, chi2 and BIC."""
     names = MODELS[model]
     x0 = [(start or {}).get(k, START[k]) for k in names] + list(np.log([max(data[:, 0].max(), 0.1), 20.0, 3.0]))
     lower = [LOWER[k] for k in names] + list(np.log([0.05, 3.0, 0.2]))
     upper = [UPPER[k] for k in names] + list(np.log([20.0, 200.0, 20.0]))
     x0 = np.clip(x0, np.array(lower) + 1e-6, np.array(upper) - 1e-6)
-    sol = least_squares(lambda th: ((predict(th, names) - data) / sigma).ravel(), x0, bounds=(lower, upper),
+    sol = least_squares(lambda th: ((predict(th, names, grid) - data) / sigma).ravel(), x0, bounds=(lower, upper),
                         x_scale=[SCALE[k] for k in names] + [0.1, 0.2, 0.3], diff_step=1e-4, xtol=1e-6, ftol=1e-6)
     est = {"alpha": 1.0, "beta": 2.0, "r": 0.0, **dict(zip(names, sol.x))}
     est["D"] = np.exp(est["D"])
+    est["csf"] = tuple(np.exp(sol.x[len(names):]))
     chi2 = 2 * sol.cost
     return {**est, "chi2": chi2, "bic": chi2 + len(sol.x) * np.log(data.size)}
 

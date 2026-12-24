@@ -79,7 +79,8 @@ def geometry(folder):
     outer = csf & np.isin(csf_aseg, CORTEX)          # CSF whose nearest labelled tissue is the cerebral cortex
     depth, nearest = distance_transform_edt(~outer, voxel, return_indices=True)
     other = csf & ~outer                             # ventricles, cisterns, CSF around the cerebellum
-    keep = tissue & (depth < distance_transform_edt(~other, voxel)) & (depth < EDGES[-1])
+    # the refined segmentation and the CSF mask overlap by a few percent of the cortex: these voxels are left out
+    keep = tissue & ~csf & (depth < distance_transform_edt(~other, voxel)) & (depth < EDGES[-1])
     depth = depth - voxel.min() / 2                  # from the face of the CSF voxel, not from its centre
     lobe_of = np.full(3000, -1)
     for k, labels in enumerate(LOBES.values()):

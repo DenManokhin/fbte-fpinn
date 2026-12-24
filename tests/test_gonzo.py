@@ -93,7 +93,7 @@ def test_profiles_of_a_synthetic_head(tmp_path, monkeypatch, capsys):
     r = np.sqrt((g ** 2).sum(0))
     left = g[0] < 0
     aseg = np.where(r < 8, 4, np.where(r < 32, np.where(left, 2, 41), np.where(r < 35, np.where(left, 3, 42), 0)))
-    csf = (r < 8) | ((r >= 35) & (r < 39))
+    csf = (r < 8) | ((r >= 34.5) & (r < 39))         # the outer half millimetre of the cortex is also in the CSF mask
     csf_aseg = np.where(csf, np.where(r < 8, 4, np.where(left, 3, 42)), 0)
     csf_aparc = np.where(csf, np.where(r < 8, 4, np.where(left, 1028, 2008)), 0)
     for key, data in {"aseg_refined": aseg, "csf_binary": csf, "csf-aseg": csf_aseg, "csf-aparc+aseg": csf_aparc}.items():
@@ -101,7 +101,7 @@ def test_profiles_of_a_synthetic_head(tmp_path, monkeypatch, capsys):
     base = tmp_path / "mri_processed_data/sub-01"
     rng = np.random.default_rng(2)
     for s in gonzo.SESSIONS:
-        c = np.where(csf, 1.0, np.exp(-np.maximum(35 - r, 0) / 5)) * (s > 1) + 0.05 * rng.standard_normal(r.shape)
+        c = np.where(csf, 1.0, np.exp(-np.maximum(34.5 - r, 0) / 5)) * (s > 1) + 0.05 * rng.standard_normal(r.shape)
         write_nifti(base / f"concentrations/sub-01_ses-{s:02d}_concentration.nii.gz", c.astype(np.float32))
     write_nifti(base / "registered/sub-01_ses-01_dDTI_MD_registered.nii.gz", np.full(r.shape, 8e-4, np.float32))
     (tmp_path / "mri_dataset").mkdir()
