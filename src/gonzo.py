@@ -7,6 +7,8 @@ import gzip
 import io
 import os
 import struct
+import time
+import urllib.error
 import urllib.request
 import zipfile
 
@@ -36,7 +38,13 @@ class RemoteFile(io.RawIOBase):
 
     def _get(self, first, last):
         request = urllib.request.Request(self.url, headers={"Range": f"bytes={first}-{last}"})
-        return urllib.request.urlopen(request, timeout=120)
+        for wait in (5, 20, 60, None):               # Zenodo sometimes answers 504
+            try:
+                return urllib.request.urlopen(request, timeout=120)
+            except urllib.error.HTTPError as e:
+                if e.code < 500 or wait is None:
+                    raise
+                time.sleep(wait)
 
     def readable(self):
         return True

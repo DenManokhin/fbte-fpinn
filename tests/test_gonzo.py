@@ -112,7 +112,10 @@ def test_profiles_of_a_synthetic_head(tmp_path, monkeypatch, capsys):
     z = np.load(out / "covariance.npz")
     depth = z["edges"][:-1] + 0.5
     profile = z["all/mean"][2]
-    assert np.allclose(profile[1:12], np.exp(-(depth[1:12] - 0.5) / 5), atol=0.05)
+    assert np.allclose(profile[1:12], np.exp(-depth[1:12] / 5), atol=0.05)
+    assert np.isnan(profile[-3:]).all() and np.isfinite(profile[:12]).all()
+    assert np.isnan(np.diag(z["all/covariance"]).reshape(5, -1)[2]).tolist() == np.isnan(profile).tolist()
+    assert "nan" not in (out / "summary.md").read_text() + (out / "profiles.csv").read_text()
     assert z["all/csf"][2] == pytest.approx(1.0, abs=0.01)
     assert z["frontal/count"].sum() > 0 and z["parietal/count"].sum() > 0 and "temporal/count" not in z
     assert {p.name for p in out.iterdir()} == {"summary.md", "profiles.csv", "covariance.npz", "profiles.png"}

@@ -6,7 +6,9 @@ distance to the nearest voxel of the CSF over the cortex; voxels closer to the v
 1 mm thick. The lobe of a voxel is that of the cortex next to its nearest CSF voxel.
 
 Noise of a layer mean: neighbouring voxels are correlated (interpolation, registration, real differences between
-places), so SD / sqrt(N) is too small. The standard error is computed from blocks of 10, 20 and 30 mm.
+places), so SD / sqrt(N) is too small. The standard error is computed from blocks of 10, 20 and 30 mm. Layers that lie
+in fewer than MIN_BLOCKS blocks of 20 mm are left out (NaN in covariance.npz): the folds of the cortex leave little
+tissue that is far from the CSF.
 
 NumPy and SciPy on the CPU. Usage: python 19_gonzo_profiles.py --data-dir <folder outside the repository>
 Writes results/19_gonzo_profiles/{summary.md, profiles.csv, covariance.npz, profiles.png} (--results-dir to change).
@@ -26,6 +28,9 @@ from src.gonzo import SEG, SESSIONS, download, read_nifti
 
 CORTEX, WHITE = (3, 42), (2, 41)                     # FreeSurfer labels, left and right
 EDGES = np.arange(0.0, 26.0)                         # mm
+MIN_BLOCKS = 10
+SHOWN = (1, 3, 5, 7, 9, 11)                          # layers in the table of the summary
+DEEP = 7.0                                           # mm; the first image shows hardly any tracer below this depth
 LOBES = {"frontal": (3, 12, 14, 17, 18, 19, 20, 24, 27, 28, 32), "parietal": (8, 22, 25, 29, 31),
          "temporal": (1, 6, 7, 9, 15, 16, 30, 33, 34), "occipital": (5, 11, 13, 21), "cingulate": (2, 10, 23, 26),
          "insula": (35,)}                            # Desikan-Killiany atlas, label - 1000 (left) or - 2000 (right)
@@ -75,6 +80,7 @@ def geometry(folder):
     depth, nearest = distance_transform_edt(~outer, voxel, return_indices=True)
     other = csf & ~outer                             # ventricles, cisterns, CSF around the cerebellum
     keep = tissue & (depth < distance_transform_edt(~other, voxel)) & (depth < EDGES[-1])
+    depth = depth - voxel.min() / 2                  # from the face of the CSF voxel, not from its centre
     lobe_of = np.full(3000, -1)
     for k, labels in enumerate(LOBES.values()):
         lobe_of[[1000 + v for v in labels] + [2000 + v for v in labels]] = k
@@ -135,8 +141,11 @@ def main():
     md += ["\n## CSF over the cortex: mean of all voxels / of those within 1 mm from the tissue, mmol/l\n",
            table(rows, ["region", "voxels"] + [f"session {SESSIONS[i]}" for i in later])]
 
+    def number(value, digits):
+        return "–" if np.isnan(value) else f"{value:.{digits}f}"
+
     blocks = {size: np.broadcast_to(block_index(keep.shape, voxel, size), keep.shape)[keep] for size in (10, 20, 30)}
-    records, save, summary = [], {}, []
+    records, save, summary, layers = [], {}, [], []
     for r, m in regions.items():
         m = m & good
         peak = csf_mean[r].max()
@@ -146,42 +155,59 @@ def main():
         se = {size: np.sqrt(np.diag(C)).reshape(len(SESSIONS), n_bins) for size, C in cov.items()}
         mean = mean.reshape(len(SESSIONS), n_bins)
         count = np.bincount(bins[m], minlength=n_bins)
+        pairs = np.unique(np.stack([bins[m], blocks[20][m]]), axis=1)
+        enough = np.bincount(pairs[0], minlength=n_bins) >= MIN_BLOCKS
+        mean[:, ~enough] = np.nan
+        for size in blocks:
+            se[size][:, ~enough] = np.nan
+            cov[size][~np.outer(*[np.tile(enough, len(SESSIONS))] * 2)] = np.nan
         grey = np.bincount(bins[m], cortex[m], minlength=n_bins) / np.maximum(count, 1)
-        sd = np.array([[tissue_c[m & (bins == k), i].std() if count[k] > 1 else np.nan for k in range(n_bins)]
+        sd = np.array([[tissue_c[m & (bins == k), i].std() if enough[k] else np.nan for k in range(n_bins)]
                        for i in range(len(SESSIONS))])
         save.update({f"{r}/mean": mean, f"{r}/covariance": cov[20], f"{r}/count": count, f"{r}/csf": csf_mean[r]})
         for i, s in enumerate(SESSIONS):
-            for k in range(n_bins):
+            for k in np.flatnonzero(enough):
                 records.append([r, s, EDGES[k] + 0.5, count[k], f"{grey[k]:.3f}", f"{mean[i, k]:.6f}", f"{sd[i, k]:.6f}"]
                                + [f"{se[size][i, k]:.6f}" for size in blocks])
-        used = slice(1, 20)                          # 1 ... 20 mm, as in the synthetic data
+        used = np.flatnonzero(enough)[1:]            # without the first mm, as in the synthetic data
+        below = EDGES[:-1] >= DEEP
+        layers.append([r, f"{EDGES[used[-1] + 1]:g}"]
+                      + [f"{count[k] / 1e3:.0f}" for k in SHOWN] + [f"{100 * grey[k]:.0f}" for k in SHOWN])
         for i in later:
-            summary.append([r, SESSIONS[i], f"{100 * np.nanmedian(sd[i, used]) / peak:.1f}"]
+            deep_mean = np.sum((mean[i] * count)[enough & below]) / max(count[enough & below].sum(), 1)
+            summary.append([r, SESSIONS[i], f"{100 * np.median(sd[i, used]) / peak:.1f}"]
                            + [f"{100 * np.median(se[size][i, used]) / peak:.2f}" for size in blocks]
-                           + [f"{100 * mean[i, k] / peak:.1f}" for k in (1, 3, 5, 9, 14, 19)])
+                           + [number(100 * mean[i, k] / peak, 1) for k in SHOWN]
+                           + [number(100 * deep_mean / peak if (enough & below).any() else np.nan, 1)])
         if r == "all":
             all_mean, all_se = mean, se[20]
+    names = [f"{k + 0.5:g} mm" for k in SHOWN]
+    md += ["\n## Layers\n", "Number of voxels, thousands, and the share of the cortex, percent.\n",
+           table(layers, ["region", "deepest layer ends at, mm"] + [f"voxels, {n}" for n in names]
+                 + [f"cortex, {n}" for n in names])]
     md += ["\n## Noise of the layers, percent of the highest session mean of the CSF of the region\n",
            "`voxel SD` is the spread inside a layer, `SE` the standard error of a layer mean from blocks of the given size "
-           "(medians over the depths 1 ... 20 mm). The last columns are the layer means at some depths.\n",
+           "(medians over the layers without the first mm). Then the layer means at some depths and the mean of all layers "
+           f"below {DEEP:g} mm: in session 2 it should be near zero, so it shows the shift of the zero between the sessions.\n",
            table(summary, ["region", "session", "voxel SD", "SE, 10 mm", "SE, 20 mm", "SE, 30 mm"]
-                 + [f"{k + 0.5:g} mm" for k in (1, 3, 5, 9, 14, 19)])]
+                 + names + [f"> {DEEP:g} mm"])]
 
-    deep = good & ~cortex & (depth > 10) & (depth < 20)
+    deep = good & ~cortex & (depth > DEEP)
     rows = []
     for i in later:
         row = [SESSIONS[i], f"{tissue_c[deep, i].mean():+.4f}", f"{tissue_c[deep, i].std():.4f}"]
-        for size in (2, 4, 8, 16):
+        for size in (1, 2, 4, 8, 16):
             _, b = np.unique(np.broadcast_to(block_index(keep.shape, voxel, size), keep.shape)[keep][deep],
                              return_inverse=True)
             n = np.bincount(b)
             means = np.bincount(b, tissue_c[deep, i]) / n
-            row.append(f"{means[n >= 0.5 * n.max()].std():.4f}")
+            full = n >= 0.5 * n.max()
+            row.append(f"{means[full].std():.4f} ({full.sum()})")
         rows.append(row)
-    md += ["\n## White matter 10 ... 20 mm deep, mmol/l\n",
-           "In the first session after the injection the tracer has hardly reached this depth, so the mean shows the shift "
-           "of the zero between the sessions, and the SD of block means shows how fast the noise averages out.\n",
-           table(rows, ["session", "mean", "voxel SD"] + [f"SD of {s} mm blocks" for s in (2, 4, 8, 16)])]
+    md += [f"\n## White matter deeper than {DEEP:g} mm, mmol/l\n",
+           f"{deep.sum()} voxels. The SD of the block means (in brackets: the number of blocks at least half as full as the "
+           "fullest one) shows how fast the noise averages out.\n",
+           table(rows, ["session", "mean", "voxel SD"] + [f"SD of {s} mm blocks" for s in (1, 2, 4, 8, 16)])]
 
     md_map = read_nifti(os.path.join(a.data_dir, "mri_processed_data/sub-01/registered/"
                                      "sub-01_ses-01_dDTI_MD_registered.nii.gz"))[0][keep]
@@ -205,7 +231,7 @@ def main():
     for i, color in zip(later, ["#84b9f3", "#338ced", "#1b64be", "#0e3d7e"]):
         ax.fill_between(x, all_mean[i] - 2 * all_se[i], all_mean[i] + 2 * all_se[i], color=color, alpha=0.25, lw=0)
         ax.plot(x, all_mean[i], color=color, lw=2, marker="o", ms=4, label=f"session {SESSIONS[i]}")
-    ax.set(xlabel="Distance to the CSF over the cortex, mm", ylabel="Mean concentration, mmol/l", xlim=(0, EDGES[-1]),
+    ax.set(xlabel="Distance to the CSF over the cortex, mm", ylabel="Mean concentration, mmol/l", xlim=(0, 14),
            title="Tracer in the cerebral cortex and white matter, mean ± 2 SE (20 mm blocks)")
     ax.axhline(0, color="#999999", lw=1)
     ax.grid(alpha=0.25)
