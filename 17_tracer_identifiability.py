@@ -329,7 +329,7 @@ def plot(truth, clean, get, path):
         right.plot(true, i, "|", color="#222222", ms=16, mew=2, label="true value" if i == 0 else None)
     right.set_yticks(range(len(names)), [n[2] for n in names])
     right.invert_yaxis()
-    right.set(xlabel="Fitted $\\beta$: median and 95 % interval, noise 2 %", xlim=(1.4, 2.03),
+    right.set(xlabel="Fitted $\\beta$: median and 95 % interval, noise 2 %", xlim=(1.2, 2.03),
               title="Order in space recovered from four images")
     right.grid(axis="x", alpha=0.25)
     right.legend(frameon=False, loc="lower left")
