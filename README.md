@@ -50,6 +50,7 @@ Every script is run from the repository root and writes its figures and tables i
 | `sweep_noise.py` | – | Runs script 05 with several training settings and seeds in parallel |
 | `13_inverse_alpha_field.py` | – | Inverse problem with a spatially varying order α(x): fPINN vs FDM + least squares (see below) |
 | `16_memory_on_transport.py` | – | PGSE signal of four forms of the fractional Bloch–Torrey equation against a Monte Carlo CTRW: which terms carry the memory (`src/pgse.py`; NumPy, CPU float64) |
+| `17_tracer_identifiability.py` | – | Synthetic test for a CSF tracer in the brain (1D fractional diffusion from the surface, `src/tracer.py`): recovery of α, β, D from four images, and effects that imitate β < 2 (NumPy, CPU float64) |
 
 Command line options:
 
