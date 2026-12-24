@@ -1,0 +1,4 @@
+seed 1 SNR 50: rel L2 u plain net 0.0405 / 0.0433 / 0.0607, FDM-LS 0.0075, fPINN 0.0180; two-stage alpha, beta adam5k: 0.786 1.495, adam20k: 0.756 1.495, lbfgs: 0.614 1.199; 41 s
+seed 1 SNR 20: rel L2 u plain net 0.0857 / 0.1345 / 0.2280, FDM-LS 0.0226, fPINN 0.0468; two-stage alpha, beta adam5k: 0.767 1.280, adam20k: 0.447 1.000, lbfgs: 0.000 1.000; 39 s
+seed 1 SNR 10: rel L2 u plain net 0.2479 / 0.5257 / 0.5677, FDM-LS 0.0614, fPINN 0.1256; two-stage alpha, beta adam5k: 0.000 1.000, adam20k: 0.000 1.000, lbfgs: 0.000 1.000; 48 s
+seed 1 SNR  5: rel L2 u plain net 0.6422 / 1.0440 / 1.0787, FDM-LS 0.0238, fPINN 0.2706; two-stage alpha, beta adam5k: 0.000 1.000, adam20k: 0.000 1.000, lbfgs: 0.000 1.000; 44 s

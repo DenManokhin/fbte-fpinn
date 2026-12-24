@@ -1,0 +1,2 @@
+Script 14: fpinn, D known, {'device': 'cpu', 'dtype': 'float64', 'torch': '2.8.0', 'numpy': '2.0.2', 'threads': 1}
+fpinn Dknown a=0.7 b=1.8 SNR  10 seed 3: alpha 0.6588 beta 1.8923 D 0.5000 time 53.0 s

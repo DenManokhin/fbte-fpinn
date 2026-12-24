@@ -1,0 +1,5 @@
+Script 14: ls, D known, {'device': 'cpu', 'dtype': 'float64', 'torch': '2.8.0', 'numpy': '2.0.2', 'threads': 1}
+[dense data] alpha=0.6 beta=1.3: FDM on 505 x 3169 in 7.5 s
+[dense data] alpha=0.8 beta=1.6: FDM on 505 x 3169 in 7.4 s
+[dense data] alpha=0.9 beta=1.9: FDM on 505 x 3169 in 7.6 s
+[dense data] alpha=0.7 beta=1.8: FDM on 505 x 3169 in 7.4 s
