@@ -127,17 +127,20 @@ def main():
           table(stats, ["session", "NaN, %", "zero, %", "negative, %", "tissue 0.1 %", "5 %", "median", "95 %", "99.9 %",
                         "CSF 5 %", "CSF median", "CSF 95 %"])]
 
-    regions = {"all": np.ones(len(depth), bool), **{k: lobe == i for i, k in enumerate(LOBES) if (lobe == i).any()}}
-    csf_region = {k: np.ones(outer.sum(), bool) if k == "all" else csf_lobe[outer] == list(LOBES).index(k)
+    # `cortex` and `white matter` at the same depth show whether the tissue matters and not only the depth
+    regions = {"all": np.ones(len(depth), bool), "cortex": cortex, "white matter": ~cortex,
+               **{k: lobe == i for i, k in enumerate(LOBES) if (lobe == i).any()}}
+    csf_region = {k: csf_lobe[outer] == list(LOBES).index(k) if k in LOBES else np.ones(outer.sum(), bool)
                   for k in regions}
     touch = touching[outer]
     later = [i for i, s in enumerate(SESSIONS) if s > 1]
     rows = []
-    csf_mean = {}
+    csf_mean, csf_near = {}, {}
     for r, m in csf_region.items():
         csf_mean[r] = csf_c[m & good_csf].mean(0)
-        near = csf_c[m & touch & good_csf].mean(0)
-        rows.append([r, m.sum()] + [f"{csf_mean[r][i]:.3f} / {near[i]:.3f}" for i in later])
+        csf_near[r] = near = csf_c[m & touch & good_csf].mean(0)
+        if r == "all" or r in LOBES:
+            rows.append([r, m.sum()] + [f"{csf_mean[r][i]:.3f} / {near[i]:.3f}" for i in later])
     md += ["\n## CSF over the cortex: mean of all voxels / of those within 1 mm from the tissue, mmol/l\n",
            table(rows, ["region", "voxels"] + [f"session {SESSIONS[i]}" for i in later])]
 
@@ -164,7 +167,8 @@ def main():
         grey = np.bincount(bins[m], cortex[m], minlength=n_bins) / np.maximum(count, 1)
         sd = np.array([[tissue_c[m & (bins == k), i].std() if enough[k] else np.nan for k in range(n_bins)]
                        for i in range(len(SESSIONS))])
-        save.update({f"{r}/mean": mean, f"{r}/covariance": cov[20], f"{r}/count": count, f"{r}/csf": csf_mean[r]})
+        save.update({f"{r}/mean": mean, f"{r}/covariance": cov[20], f"{r}/count": count, f"{r}/csf": csf_mean[r],
+                     f"{r}/csf_near": csf_near[r]})
         for i, s in enumerate(SESSIONS):
             for k in np.flatnonzero(enough):
                 records.append([r, s, EDGES[k] + 0.5, count[k], f"{grey[k]:.3f}", f"{mean[i, k]:.6f}", f"{sd[i, k]:.6f}"]
