@@ -159,6 +159,7 @@ def main():
     betas = [2.0, 1.95, 1.9, 1.8, 1.7, 1.6]
     variants = {"as in part 1": (whole, {}), "zero shift 1 %": (whole, dict(shift=0.01)),
                 "zero shift 3 %": (whole, dict(shift=0.03)),
+                "zero shift of every image free": (whole, dict(shift=0.3)),
                 "no correlation between the layers": ({**whole, "rho": 0.0}, {}),
                 "CSF: mean of all voxels": ({**whole, "csf": whole["csf_all"]}, {}),
                 "without the layer at 1.5 mm": (load(a.profiles, "all", first=2.0), {}),
@@ -229,16 +230,19 @@ def main():
 
 
 def plot(region, normal, fractional, path):
-    """Measured profiles with the best normal and the best beta = 1.7 fit."""
+    """Measured profiles with the best normal and the best beta = 1.7 fit, both with the fitted shift of the zero."""
+    factors = cholesky(region, SHIFT)
     fig, axes = plt.subplots(1, len(TIMES), figsize=(14, 4), sharey=True)
     curves = [(normal, "normal diffusion", "#257de0", "-"), (fractional, "$\\beta$ = 1.7", "#f47230", "--")]
     for i, ax in enumerate(axes):
-        error = 2 * np.sqrt(region["error"][i] ** 2 + SHIFT ** 2)
+        error = 2 * region["error"][i]
         ax.errorbar(region["depth"], 100 * region["data"][i], 100 * error, fmt="o", ms=6, color="#222222", lw=1.2,
-                    mec="white", label="data ± 2 SD" if i == 0 else None)
+                    mec="white", label="data ± 2 SE" if i == 0 else None)
         for p, label, color, style in curves:
             c, _ = forward({k: v for k, v in p.items() if k in PARAMETERS}, p["csf"], region)
-            ax.plot(region["depth"], 100 * c[i], style, color=color, lw=2, label=label if i == 0 else None)
+            weights = np.linalg.solve(factors[i].T, np.linalg.solve(factors[i], np.full(len(c[i]), SHIFT ** 2)))
+            shift = weights @ (region["data"][i] - c[i])
+            ax.plot(region["depth"], 100 * (c[i] + shift), style, color=color, lw=2, label=label if i == 0 else None)
         ax.axhline(0, color="#999999", lw=1)
         ax.set(xlabel="Depth, mm", title=f"{TIMES[i]:g} h after the injection")
         ax.grid(alpha=0.25)
