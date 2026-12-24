@@ -17,8 +17,30 @@ configure_precision(device)
 SEED = parse_seed(42)
 set_reproducible(SEED)
 # --seed N writes the outputs with a _seed{N} suffix; without it the file names are those of the paper
-SUFFIX = f"_seed{SEED}" if "--seed" in sys.argv else ""
+# --lr-decay trains 10000 epochs with lr 1e-3 and 5000 with 1e-4, as script 02 does, instead of 15000 with 1e-3;
+# its outputs get the suffix _lrdecay
+LR_DECAY = "--lr-decay" in sys.argv
+SCHEDULE = [(1e-3, 10000), (1e-4, 5000)] if LR_DECAY else [(1e-3, 15000)]
+SUFFIX = ("_lrdecay" if LR_DECAY else "") + (f"_seed{SEED}" if "--seed" in sys.argv else "")
 ensure_results_dir()
+
+class ErrorHistory(dde.callbacks.Callback):
+    """Records the relative L2 errors of u and v every `period` epochs (does not affect the training)."""
+
+    def __init__(self, x, u_exact, v_exact, period=100):
+        super().__init__()
+        self.x, self.exact, self.period = x, (u_exact.reshape(-1), v_exact.reshape(-1)), period
+        self.rows = []
+
+    def on_epoch_end(self):
+        step = self.model.train_state.epoch
+        if step % self.period:
+            return
+        with torch.no_grad():
+            y = self.model.net(self.x)
+            errors = [float(torch.linalg.norm(y[:, i] - e) / torch.linalg.norm(e)) for i, e in enumerate(self.exact)]
+        self.rows.append([step, *errors])
+
 
 def run_experiment():
     print(f"--- Starting MMS Verification (device {device}, {torch.get_default_dtype()}, seed {SEED}) ---")
@@ -62,9 +84,11 @@ def run_experiment():
 
     net = dde.nn.FNN([2] + [64]*4 + [2], "tanh", "Glorot normal")
     model = dde.Model(data, net)
-    model.compile("adam", lr=1e-3)
-
-    model.train(iterations=15000, display_every=1000)
+    history = ErrorHistory(torch.tensor(grid_np, device=device), u_exact, v_exact)
+    for lr, iterations in SCHEDULE:
+        print(f"Adam, lr {lr:g}, {iterations} epochs")
+        model.compile("adam", lr=lr)
+        model.train(iterations=iterations, display_every=1000, callbacks=[history])
 
     # Predict
     y_pred = model.predict(grid_np)
@@ -90,7 +114,7 @@ def run_experiment():
     save_metrics_to_csv(u_metrics, v_metrics, f"{RESULTS_DIR}/metrics_01_manufactured{SUFFIX}.csv")
     print(f"Metrics saved to {RESULTS_DIR}/metrics_01_manufactured{SUFFIX}.csv")
     np.savez(f"{RESULTS_DIR}/01_manufactured{SUFFIX}.npz", u_pred=u_pred, v_pred=v_pred, u_exact=u_true_np,
-             v_exact=v_true_np, time_s=time.perf_counter() - t_start, device=str(device),
+             v_exact=v_true_np, history=np.array(history.rows), schedule=np.array(SCHEDULE), time_s=time.perf_counter() - t_start, device=str(device),
              dtype=str(torch.get_default_dtype()).replace("torch.", ""), torch_threads=torch.get_num_threads(),
              torch_version=torch.__version__)
 

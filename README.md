@@ -35,7 +35,7 @@ Every script is run from the repository root and writes its figures and tables i
 
 | Script | Paper | What it does |
 |---|---|---|
-| `01_fig3_manufactured.py` | Table 1, Fig. 7 | Forward problem against a manufactured solution |
+| `01_fig3_manufactured.py` | Table 1, Fig. 7 | Forward problem against a manufactured solution (`--lr-decay`: 10000 epochs with lr 1e-3, then 5000 with 1e-4, as in script 02) |
 | `02_fig4_forward_vs_fdm.py` | Table 2, Fig. 8 | Forward problem against the implicit FDM solution |
 | `03_fig5_grid_density.py` | Fig. 9 | fPINN error when the collocation grid is coarsened by k |
 | `04_fig6_7_inverse.py` | Figs. 10–11 | Recovery of α and β, single-stage and multi-stage training |
