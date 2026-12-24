@@ -11,7 +11,11 @@ Parts: 1 fractional truths with noise 0, 1, 2, 5 % of the CSF peak; 2 normal dif
 two-exponential family, where LS found a false beta < 2 in script 17. Seed s sets both the noise and the initial
 network, so all methods see the same data.
 
-PyTorch on the CPU in float64. Usage: python 18_tracer_fpinn.py [--jobs 5] [--seeds 1 2 3 4 5] [--weight 1]
+The weight of the equation was chosen on other seeds (101-103, noise 2 %, 8000 L-BFGS iterations). RMS error of beta
+for the weights 1 / 10 / 100: fPINN 0.033 / 0.031 / 0.099, fPINN with a free g 0.116 / 0.034 / 0.019. With 1 the network
+leaves the equation to follow the noise, with 100 the parameters have not converged.
+
+PyTorch on the CPU in float64. Usage: python 18_tracer_fpinn.py [--jobs 5] [--seeds 1 2 3 4 5] [--weight 10]
 Writes results/18_tracer_fpinn/{summary.md, fits.csv, fpinn_vs_ls.png} (--results-dir to change).
 """
 import os
@@ -117,7 +121,7 @@ def main():
     parser.add_argument("--seeds", type=int, nargs="+", default=[1, 2, 3, 4, 5])
     parser.add_argument("--noise", type=float, nargs="+", default=NOISE)
     parser.add_argument("--methods", nargs="+", default=METHODS, choices=METHODS)
-    parser.add_argument("--weight", type=float, default=1.0, help="weight of the equation in the fPINN loss")
+    parser.add_argument("--weight", type=float, default=10.0, help="weight of the equation in the fPINN loss")
     parser.add_argument("--iterations", type=int, default=8000, help="L-BFGS iterations")
     parser.add_argument("--results-dir", default="results")
     a = parser.parse_args()

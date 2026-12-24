@@ -1,3 +1,6 @@
+import importlib
+from math import gamma
+
 import numpy as np
 import pytest
 import torch
@@ -34,7 +37,6 @@ def test_half_slab_operator_matches_the_full_slab():
 def test_trapezoid_weights_integrate_a_linear_function(alpha):
     t = 0.5 * np.arange(21)
     W = trapezoid_weights(torch.tensor(alpha), 21, 0.5).numpy()
-    from math import gamma
     assert np.allclose(W @ t, t ** (1 + alpha) / gamma(2 + alpha), atol=1e-12)
 
 
@@ -88,3 +90,13 @@ def test_training_reduces_the_loss_below_the_level_where_lbfgs_stalled():
     first = train(model, times, depths, data, stage1=200, lbfgs=0)
     last = train(model, times, depths, data, stage1=0, lbfgs=600)
     assert last["data"] + last["pde"] < 1e-2 * (first["data"] + first["pde"])
+
+
+@pytest.mark.parametrize("method", ["LS", "LS, free g"])
+def test_least_squares_recovers_the_truth_without_noise(method):
+    script = importlib.import_module("18_tracer_fpinn")
+    p = (1.0, 1.7, 0.41, 0.004)
+    clean = script.step1.observe(solve_tracer(*p, **script.step1.DATA_GRID), script.step1.DATA_GRID["dx"])
+    row = script.run(("fractional", "1.0/1.7", clean, solve_tracer(*p, **script.FIELD), 0.0, 1, method, 1.0, 0))
+    assert row["beta"] == pytest.approx(1.7, abs=0.02) and row["alpha"] == pytest.approx(1.0, abs=0.01)
+    assert row["field_error"] < 0.02
