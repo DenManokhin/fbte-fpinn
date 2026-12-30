@@ -31,6 +31,7 @@ from scipy.optimize import least_squares
 
 from src.cardiac import FK, FreeCurrentWave, activation_times, blur, solve_cable, solve_slab, velocity
 
+CLERC = dict(outside=3.65, across=(0.11, 1.41), bath=11.8)   # 0.17, 0.62; 0.019, 0.24; 2 S/m (Clerc 1976)
 LENGTH, SPEED, WINDOW = 30.0, 0.6, 10.0             # mm, mm/ms, ms after the activation
 RECORDERS = {
     "camera": dict(start=8.0, pixel=0.32, count=50, frame=2.0, blur=1.0, noise=0.005),
@@ -42,6 +43,7 @@ STEP = 0.02                      # for derivatives: the switches of the membrane
 PRIOR = dict(beta=1.0, D=2.0, shift=5.0, blur=1.0, **{name: 0.7 for name in IONIC})   # SD; ln for all but beta, shift
 CASES = [("none", 2.0, 0.1), ("none", 1.75, 0.1), ("none", 1.5, 0.1), ("other membrane", 2.0, 0.1),
          ("other membrane", 1.75, 0.1), ("bath, 0.5 mm sheet", 2.0, 0.1), ("bath, 2 mm slab", 2.0, 0.1),
+         ("bath, 0.5 mm sheet, Clerc", 2.0, 0.1), ("bath, 2 mm slab, Clerc", 2.0, 0.1),
          ("D varies, 5 mm", 2.0, 0.1), ("D varies, 20 mm", 2.0, 0.1), ("gaussian blur", 2.0, 0.1),
          ("none", 2.0, 0.05), ("none", 1.75, 0.05), ("none", 2.0, 0.2), ("none", 1.75, 0.2)]     # truth, beta, start
 
@@ -152,7 +154,7 @@ def gauss_newton(residuals, start, low, high):
 def tissue(case, beta):
     """x, t, V of a tissue that breaks one assumption of the fitted model, and V averaged over the depth for a camera."""
     if case.startswith("bath"):
-        options = dict(thickness=float(case.split()[1]), L=LENGTH, dz=0.05)
+        options = dict(thickness=float(case.split()[1]), L=LENGTH, dz=0.05, **(CLERC if "Clerc" in case else {}))
         D = 0.23
         for _ in range(2):                                      # nearly the same velocity as in the other cases
             x, t, v, seen = solve_slab(D, **options)
@@ -318,6 +320,7 @@ def collect(fits):
         free, fixed = ([s[k] for s in seeds.values()] for k in ("free", "fixed"))
         out.append(dict(method=method, recorder=recorder, case=case, onset=onset, beta_true=beta,
                         beta=np.array([f["beta"] for f in free]), sd=np.median([f["sd_beta"] for f in free]),
+                        leak=np.median([json.loads(f["extra"]).get("tau", np.nan) for f in free]),
                         misfit=np.mean([f["chi2"] / f["n"] for f in free]),
                         gain=np.array([b["chi2"] - f["chi2"] for f, b in zip(free, fixed)]), n=free[0]["n"]))
     return out
@@ -342,15 +345,18 @@ def write_summary(groups, limits, a, seconds, path):
         table.setdefault((r["recorder"], r["window"], r["unknown"]), {})[r["beta"]] = r["sd_beta"]
     md += [line([*key, f"{v[2.0]:.4f}", f"{v[1.75]:.4f}"]) for key, v in table.items()]
     md += ["\n## 2. Fits to noisy data\n",
-           "`SD` is the spread over the seeds and, in brackets, the one predicted by the fit. `misfit`: chi2 per datum of the "
+           "`SD` is the spread over the seeds and, in brackets, the one predicted by the fit. `leak`: fitted time constant "
+           "of the resting membrane (12.5 ms in the tissue, 6 ms in the other membrane model). `misfit`: chi2 per datum of the "
            "free fit, 1 = noise. `gain`: chi2 at beta = 2 minus chi2 at the fitted beta, mean over the seeds; `found`: "
            "share of the seeds in which it is larger than ln n, so that BIC chooses beta < 2. The fit may go up to beta = 2.4, "
            "otherwise the estimates near 2 would be biased.\n",
-           line(["method", "recorder", "tissue", "true beta", "fitted beta", "SD", "misfit", "gain", "found"]), line(["---"] * 9)]
+           line(["method", "recorder", "tissue", "true beta", "fitted beta", "SD", "leak, ms", "misfit", "gain", "found"]),
+           line(["---"] * 10)]
     for g in groups:
         spread = f"{np.std(g['beta'], ddof=1):.3f}" if len(g["beta"]) > 1 else "–"
         md.append(line([g["method"], g["recorder"], label(g), f"{g['beta_true']:g}", f"{g['beta'].mean():.3f}",
-                        f"{spread} ({g['sd']:.3f})", f"{g['misfit']:.2f}", f"{g['gain'].mean():.1f}",
+                        f"{spread} ({g['sd']:.3f})", "–" if np.isnan(g["leak"]) else f"{g['leak']:.1f}",
+                        f"{g['misfit']:.2f}", f"{g['gain'].mean():.1f}",
                         f"{100 * np.mean((g['gain'] > np.log(g['n'])) & (g['beta'] < 2)):.0f} %"]))
     with open(path, "w") as fh:
         fh.write("\n".join(md) + "\n")

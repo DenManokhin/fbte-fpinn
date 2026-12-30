@@ -99,30 +99,32 @@ def solve_cable(beta, D, L=30.0, T=90.0, model="fk", parameters=None, dx=0.05, d
     return x, save * np.arange(len(out)), np.array(out)
 
 
-def solve_slab(D, thickness, bath=10.0, bath_depth=5.0, across=(0.1, 0.4), depths=0.1, light=1.0, model="fk", L=30.0,
-               T=90.0, dx=0.05, dz=0.1, dt=0.01, save=0.1, stimulus=(1.0, 2.0, 0.5)):
+def solve_slab(D, thickness, bath=10.0, bath_depth=5.0, outside=1.0, across=(0.1, 0.4), depth=0.1, light=1.0,
+               model="fk", L=30.0, T=90.0, dx=0.05, dz=0.1, dt=0.01, save=0.1, stimulus=(1.0, 2.0, 0.5)):
     """Classical bidomain slab under a conducting bath, wave along the fibres; no fractional term.
 
-    The diffusivities, all in units of D: 1 along the fibres inside the cells and outside, `across` = (inside, outside)
-    towards the bath, `bath` in the bath (Roth 2000, Circ. Res. 86:e19: 0.2, 0.2; 0.02, 0.08; 2 S/m). The extracellular
-    potential obeys the Laplace equation in the bath, so that the current along x depends on V everywhere.
-    Returns x, t, V at the depth `depths` (mm) and the mean of V weighted by exp(-z / light).
+    The conductivities, all in units of the intracellular one along the fibres (its diffusivity is D): `outside` the
+    cells along the fibres, `across` = (inside, outside) towards the bath, and `bath`. The default is 0.2, 0.2; 0.02,
+    0.08; 2 S/m, close to the values tabulated by Stinstra et al. 2005 (Ann. Biomed. Eng. 33:1743). The extracellular
+    potential obeys the Laplace equation in the bath, so that the current along x depends on V everywhere: the foot of
+    the action potential becomes slower (Roth 2000, Circ. Res. 86:e19).
+    Returns x, t, V at `depth` (mm) and the mean of V over the depth weighted by exp(-z / light).
     """
     step, p, rest = MEMBRANE[model]
     n, m = int(round(L / dx)), int(round(thickness / dz))
     x, z, k = dx * (np.arange(n) + 0.5), dz * (np.arange(m) + 0.5), np.pi * np.arange(n) / L
     chain = np.diag(np.r_[1, np.full(m - 2, 2), 1]) - np.eye(m, k=1) - np.eye(m, k=-1) if m > 1 else np.zeros((1, 1))
     along = k[:, None, None] ** 2 * np.eye(m)
-    inside, outside = (D * (g * chain / dz ** 2 + along) for g in across)
+    inner, outer = (D * (g * chain / dz ** 2 + h * along) for g, h in zip(across, (1.0, outside)))
     shunt = D * bath * k * np.tanh(k * bath_depth) + 1e-12
-    outside[:, 0, 0] += 1 / (dz / (2 * D * across[1]) + 1 / shunt) / dz              # half a cell, then the bath
-    rate = inside - inside @ np.linalg.solve(inside + outside, inside)               # -dV/dt = rate V for every k
+    outer[:, 0, 0] += 1 / (dz / (2 * D * across[1]) + 1 / shunt) / dz              # half a cell, then the bath
+    rate = inner - inner @ np.linalg.solve(inner + outer, inner)                     # -dV/dt = rate V for every k
     value, vector = np.linalg.eigh((rate + rate.transpose(0, 2, 1)) / 2)
     decay = (vector * np.exp(-dt * value)[:, None]) @ vector.transpose(0, 2, 1)
     u, gates = np.zeros((n, m)), tuple(np.full((n, m), g) for g in rest)
     push = np.where(x < stimulus[0], stimulus[2], 0.0)[:, None]
     weight = np.exp(-z / light) / np.exp(-z / light).sum()
-    every, layer = int(round(save / dt)), np.argmin(abs(z - depths))
+    every, layer = int(round(save / dt)), np.argmin(abs(z - depth))
     single, mean = [u[:, layer]], [u @ weight]
     for i in range(1, int(round(T / dt)) + 1):
         current, gates = step(u, gates, dt, p)
