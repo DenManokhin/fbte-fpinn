@@ -23,10 +23,10 @@ import scipy
 from src.cdmd import DELTAS, fit, fit_powder
 from src.cdmd_data import TISSUES, load, sigma_from_floor, sigma_from_pair
 
-# images, signal, noise in the model, noise level ("slice": one sigma from CSF, "voxel": from the two kinds of images)
+# images, signal, noise in the model, noise level ("slice": one sigma from air, "voxel": from the two kinds of images)
 METHODS = {"magnitude, delta/3, floor ignored": ("dwi", "delta/3", "ignored", "slice"),
            "real, delta/3": ("dwi_real", "delta/3", "ignored", "slice"),
-           "magnitude, exact, floor (sigma of CSF)": ("dwi", "exact", "rician", "slice"),
+           "magnitude, exact, floor (sigma of air)": ("dwi", "exact", "rician", "slice"),
            "magnitude, exact, floor (sigma of the voxel)": ("dwi", "exact", "rician", "voxel"),
            "real, exact": ("dwi_real", "exact", "gaussian", "slice")}
 KEYS = ("D", "alpha", "beta", "alpha_change", "D_change")
@@ -53,7 +53,10 @@ def one_voxel(job):
 
 
 def noise_levels(data):
-    """Median signal of CSF voxels and of air at the largest b, and sigma of every voxel from the pair of images."""
+    """Median signal of CSF voxels and of air at the largest b, and sigma of every voxel from the pair of images.
+
+    CSF is reported only: its voxels contain some tissue, whose signal remains at the largest b.
+    """
     m, r, keep = data["dwi"], data["dwi_real"], data["keep"]
     s0 = np.median(m[keep][:, 0])
     fast = keep & (data["tissue"] == "CSF") & (r[..., 10] < 0.15 * r[..., 0])                  # Delta 49, b 950: free water
@@ -63,6 +66,7 @@ def noise_levels(data):
         sigma[tuple(v)] = sigma_from_pair(m[tuple(v)], r[tuple(v)])
     return dict(s0=s0, csf=np.median(m[fast][:, -3:].mean(-1)) if fast.any() else np.nan, csf_voxels=int(fast.sum()),
                 csf_real=np.median(r[fast][:, -3:].mean(-1)) if fast.any() else np.nan,
+                air_real=np.median(r[air][:, -3:].mean(-1)) if air.any() else np.nan,
                 air=np.median(m[air][:, -3:].mean(-1)) if air.any() else np.nan, air_voxels=int(air.sum()), sigma=sigma)
 
 
@@ -80,9 +84,9 @@ def main():
     start = time.time()
     data = load(a.data_dir, a.subject, a.slice)
     noise = noise_levels(data)
-    if noise["csf_voxels"] < 5:
-        raise SystemExit("too few CSF voxels in this slice for the noise level")
-    sigma = sigma_from_floor(noise["csf"])
+    if noise["air_voxels"] < 10:
+        raise SystemExit("too few voxels with air in this slice for the noise level")
+    sigma = sigma_from_floor(noise["air"])
     where = np.argwhere(data["keep"])
     chosen = where[np.sort(np.random.default_rng(0).choice(len(where), min(a.voxels, len(where)), replace=False))]
     jobs = [(f"{x}-{y}", data["tissue"][x, y], {k: data[k][x, y] for k in ("dwi", "dwi_real")},
@@ -110,7 +114,8 @@ def write_summary(data, noise, sigma, rows, count, a, seconds, path):
           line([f"magnitude at the three largest b, CSF ({noise['csf_voxels']} voxels)", f"{noise['csf']:.2f}"]),
           line(["the same voxels, real-valued images", f"{noise['csf_real']:.2f}"]),
           line([f"magnitude at the three largest b, air ({noise['air_voxels']} voxels)", f"{noise['air']:.2f}"]),
-          line(["sigma from CSF; SNR = median S(b = 0) / sigma", f"{sigma:.2f}; {noise['s0'] / sigma:.1f}"]),
+          line(["the same voxels, real-valued images", f"{noise['air_real']:.2f}"]),
+          line(["sigma from air; SNR = median S(b = 0) / sigma", f"{sigma:.2f}; {noise['s0'] / sigma:.1f}"]),
           line(["sigma from both kinds of images, brain voxels, median [IQR]", quart(noise["sigma"][keep], ".2f")]),
           line(["S(b = 0) / SD over the 50 images, median", f"{np.median(data['dwi'][keep][:, 0] / data['dwi_sd0'][keep]):.1f}"]),
           "\n## 2. Fits: median [IQR]\n",
@@ -158,7 +163,7 @@ def plot(data, rows, path):
     ax.legend(frameon=False)
     ax = axes[1]
     colors = ("#f47230", "#257de0", "#1a9e77")
-    shown = ("magnitude, delta/3, floor ignored", "real, delta/3", "magnitude, exact, floor (sigma of CSF)")
+    shown = ("magnitude, delta/3, floor ignored", "real, delta/3", "magnitude, exact, floor (sigma of air)")
     for method, color, style in zip(shown, colors, ("-", "--", ":")):
         v = np.sort([r["alpha_change"] for r in rows if r["method"] == method])
         ax.plot(v, np.arange(1, len(v) + 1) / len(v), style, color=color, lw=2, label=method.replace("delta/3", "$\\Delta - \\delta/3$"))

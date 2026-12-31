@@ -71,7 +71,7 @@ def test_floor_in_the_model_gives_the_orders_of_the_real_valued_images(subject):
     rows = [r for job in jobs for r in study.one_voxel(job)]
     mean = lambda method, key: np.mean([r[key] for r in rows if r["method"] == method])
     D, alpha, beta = TRUTH["cortex"]
-    for method in ("real, exact", "magnitude, exact, floor (sigma of CSF)"):
+    for method in ("real, exact", "magnitude, exact, floor (sigma of air)"):
         assert mean(method, "alpha") == pytest.approx(alpha, abs=0.012), method
         assert mean(method, "beta") == pytest.approx(beta, abs=0.04), method
         assert mean(method, "alpha_change") == pytest.approx(0, abs=0.02), method
