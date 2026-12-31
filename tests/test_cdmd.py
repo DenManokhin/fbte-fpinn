@@ -80,7 +80,7 @@ def test_parameters_are_recovered_from_data_without_scatter():
     data = study.expected(study.curve("exact", DELTAS, 0.83, 0.87, 1.86), study.SNR)[0]
     r = study.fit(data, study.SNR)
     assert (r["D"], r["alpha"], r["beta"]) == pytest.approx((0.83, 0.87, 1.86), abs=1e-3)
-    no_floor = study.fit(data, study.SNR, floor=False)
+    no_floor = study.fit(data, study.SNR, noise="ignored")
     assert no_floor["alpha"] < 0.85                            # the noise floor looks like memory
 
 
@@ -94,6 +94,6 @@ def test_scatter_of_the_fits_agrees_with_the_cramer_rao_bound():
 
 
 def test_anisotropic_normal_diffusion_imitates_fractional_orders():
-    assert study.powder(0.8, 0.8, floor=False)[1:] == pytest.approx(np.exp(-0.8 * np.concatenate([BVALS[d] for d in DELTAS])))
+    assert study.powder(0.8, 0.8)[1:] == pytest.approx(np.exp(-0.8 * np.concatenate([BVALS[d] for d in DELTAS])))
     r = study.anisotropic((1.7, 0.3))
     assert r["alpha"] < 0.95 and r["beta"] < 1.95 and r["chi2"] < 13

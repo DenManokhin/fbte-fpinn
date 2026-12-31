@@ -11,6 +11,7 @@ Protocol: Tian et al. 2022, Sci. Data 9:7 (doi 10.1038/s41597-021-01092-6); the 
 Times in ms, q in rad/um, b in ms/um^2 (= 1000 s/mm^2).
 """
 import numpy as np
+from scipy.optimize import least_squares
 from scipy.special import gamma, i0e, i1e
 
 DELTA = 8.0                                         # pulse width, ms
@@ -105,3 +106,81 @@ def rician_moments(S, sigma):
     x = np.asarray(S, float) ** 2 / (2 * sigma ** 2)
     mean = sigma * np.sqrt(np.pi / 2) * ((1 + x) * i0e(x / 2) + x * i1e(x / 2))
     return mean, 2 * sigma ** 2 * (1 + x) - mean ** 2
+
+
+# Fits of voxel data: means over the images with b = 0 and over the directions, in units of S0; snr = S0 / sigma
+MODELS = {"full": lambda p: p, "beta = 2": lambda p: (p[0], p[1], 2.0), "beta = 2 alpha": lambda p: (p[0], p[1], 2 * p[1])}
+LOW, HIGH = (np.log(0.02), 0.3, 1.0), (np.log(10.0), 1.0, 2.0)                 # ln D, alpha, beta
+
+
+def images(shells):
+    return np.concatenate([[B0_IMAGES]] + [DIRECTIONS[d] for d in shells])
+
+
+def curve(kind, shells, D, alpha, beta):
+    """b = 0 first, then the shells."""
+    return np.concatenate([[1.0]] + [signal(kind, d, D, alpha, beta) for d in shells])
+
+
+def expected(S, snr):
+    """Mean and SD of the averaged magnitude signal for S0 = 1."""
+    mean, var = rician_moments(S, 1 / snr)
+    return mean, np.sqrt(var)
+
+
+def fit(data, snr, kind="exact", noise="rician", model="full", shells=DELTAS, beta=None):
+    """Weighted least squares for (ln D, alpha, beta, S0).
+
+    noise: "rician" (noise floor in the model), "gaussian" (real-valued images) or "ignored" (all points weigh the same).
+    """
+    n = images(shells)
+    full = (lambda p: (p[0], p[1], beta)) if beta is not None else MODELS[model]
+    low, high = np.array(LOW), np.array(HIGH)
+    if model == "beta = 2 alpha":
+        low[1] = 0.5
+    if model != "full" or beta is not None:
+        low, high = low[:2], high[:2]
+    low, high = np.append(low, 0.5), np.append(high, 1.5)
+
+    def predict(v):
+        lnD, alpha, b = full(v[:-1])
+        return v[-1] * curve(kind, shells, np.exp(lnD), alpha, b)
+
+    def residual(v):
+        S = predict(v)
+        if noise != "rician":
+            return (S - data) * snr * (8 if noise == "ignored" else np.sqrt(n))
+        return (expected(S, snr)[0] - data) / (sd_fixed / np.sqrt(n))
+
+    sd_fixed = expected(data, snr)[1] if noise == "rician" else None
+    best = None
+    for a0 in (0.7, 0.95):
+        start = np.clip(np.append([np.log(0.8), a0, 1.8][:len(low) - 1], data[0]), low + 1e-6, high - 1e-6)
+        s = least_squares(residual, start, bounds=(low, high), x_scale=np.append([0.3, 0.1, 0.1][:len(low) - 1], 0.01),
+                          diff_step=1e-4, xtol=1e-8, ftol=1e-8)
+        if best is None or s.cost < best.cost:
+            best = s
+    lnD, alpha, b = full(best.x[:-1])
+    return dict(D=float(np.exp(lnD)), alpha=float(alpha), beta=float(b), S0=float(best.x[-1]), chi2=float(2 * best.cost),
+                bic=float(2 * best.cost + len(best.x) * np.log(len(data))))
+
+
+def powder(along, across, snr=None):
+    """b = 0, then the shells: normal diffusion with one fibre direction, mean over directions uniform on the sphere."""
+    u, w = np.polynomial.legendre.leggauss(60)                    # cosine to the fibre
+    b = np.concatenate([[0.0]] + [BVALS[d] for d in DELTAS])[:, None]
+    S = np.exp(-b * (across + (along - across) * u ** 2))
+    return (S if snr is None else expected(S, snr)[0]) @ w / 2
+
+
+def fit_powder(data, snr, noise="rician"):
+    """Normal, anisotropic diffusion (along, across, S0); noise is "rician" or "gaussian"."""
+    n = np.sqrt(images(DELTAS))
+    if noise == "rician":
+        error, model = expected(data, snr)[1] / n, lambda v: v[2] * powder(np.exp(v[0]), np.exp(v[1]), snr * v[2])
+    else:
+        error, model = 1 / snr / n, lambda v: v[2] * powder(np.exp(v[0]), np.exp(v[1]))
+    best = min((least_squares(lambda v: (model(v) - data) / error, (np.log(a), np.log(c), data[0]), x_scale=(0.3, 0.3, 0.01),
+                              bounds=((-7, -7, 0.5), (2.5, 2.5, 1.5))) for a, c in ((1.5, 0.3), (0.9, 0.7))), key=lambda s: s.cost)
+    return dict(along=float(np.exp(best.x[0])), across=float(np.exp(best.x[1])), S0=float(best.x[2]), chi2=float(2 * best.cost),
+                bic=float(2 * best.cost + 3 * np.log(len(data))))

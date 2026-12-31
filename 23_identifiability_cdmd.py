@@ -26,30 +26,13 @@ import numpy as np
 import scipy
 from scipy.optimize import least_squares
 
-from src.cdmd import B0_IMAGES, BVALS, DELTAS, DIRECTIONS, SNR, exact_signal, rician_moments, signal
+from src.cdmd import DELTAS, MODELS, SNR, curve, exact_signal, expected, fit, fit_powder, images, powder, signal
 
 TRUTHS = {"normal": (0.8, 1.0, 2.0), "weak": (0.8, 0.95, 1.95), "brain": (0.83, 0.87, 1.86), "strong": (0.7, 0.8, 1.6)}
 SHELLS = {"19 ms": (19.0,), "49 ms": (49.0,), "both": DELTAS}
-METHODS = {"exact, noise floor": ("exact", True), "exact, no noise floor": ("exact", False),
-           "delta/3, no noise floor": ("delta/3", False)}
-MODELS = {"full": lambda p: p, "beta = 2": lambda p: (p[0], p[1], 2.0), "beta = 2 alpha": lambda p: (p[0], p[1], 2 * p[1])}
-LOW, HIGH = (np.log(0.02), 0.3, 1.0), (np.log(10.0), 1.0, 2.0)
+METHODS = {"exact, noise floor": ("exact", "rician"), "exact, no noise floor": ("exact", "ignored"),
+           "delta/3, no noise floor": ("delta/3", "ignored")}
 SUB005 = dict(D=0.73, alpha=0.823, beta=1.76, alpha_change=-0.07, D_change=0.15)      # dwi-research-private PR #2
-
-
-def images(shells):
-    return np.concatenate([[B0_IMAGES]] + [DIRECTIONS[d] for d in shells])
-
-
-def curve(kind, shells, D, alpha, beta):
-    """b = 0 first, then the shells."""
-    return np.concatenate([[1.0]] + [signal(kind, d, D, alpha, beta) for d in shells])
-
-
-def expected(S, snr):
-    """Mean and SD of the averaged magnitude signal for S0 = 1."""
-    mean, var = rician_moments(S, 1 / snr)
-    return mean, np.sqrt(var)
 
 
 def cramer_rao(job):
@@ -79,41 +62,6 @@ def simulate(p, snr, rng, shells=DELTAS, alphas=None):
                      for s, n in zip(S, images(shells))])
 
 
-def fit(data, snr, kind="exact", floor=True, model="full", shells=DELTAS, beta=None):
-    """Weighted least squares for (ln D, alpha, beta, S0); without the floor all points have the same weight."""
-    n = images(shells)
-    full = (lambda p: (p[0], p[1], beta)) if beta is not None else MODELS[model]
-    low, high = np.array(LOW), np.array(HIGH)
-    if model == "beta = 2 alpha":
-        low[1] = 0.5
-    if model != "full" or beta is not None:
-        low, high = low[:2], high[:2]
-    low, high = np.append(low, 0.5), np.append(high, 1.5)
-
-    def predict(v):
-        lnD, alpha, b = full(v[:-1])
-        return v[-1] * curve(kind, shells, np.exp(lnD), alpha, b)
-
-    def residual(v):
-        S = predict(v)
-        if not floor:
-            return (S - data) * snr * 8
-        mean, sd = expected(S, snr)
-        return (mean - data) / (sd_fixed / np.sqrt(n))
-
-    sd_fixed = expected(data, snr)[1]
-    best = None
-    for a0 in (0.7, 0.95):
-        start = np.clip(np.append([np.log(0.8), a0, 1.8][:len(low) - 1], data[0]), low + 1e-6, high - 1e-6)
-        s = least_squares(residual, start, bounds=(low, high), x_scale=np.append([0.3, 0.1, 0.1][:len(low) - 1], 0.01),
-                          diff_step=1e-4, xtol=1e-8, ftol=1e-8)
-        if best is None or s.cost < best.cost:
-            best = s
-    lnD, alpha, b = full(best.x[:-1])
-    return dict(D=float(np.exp(lnD)), alpha=float(alpha), beta=float(b), S0=float(best.x[-1]), chi2=float(2 * best.cost),
-                bic=float(2 * best.cost + len(best.x) * np.log(len(data))))
-
-
 def voxels(job):
     """One batch of simulated voxels: every row is one fit."""
     part, name, setting, seed, count = job
@@ -123,9 +71,9 @@ def voxels(job):
         common = dict(part=part, tissue=str(name), setting=setting, voxel=f"{seed}-{i}")
         if part == "methods":
             data = simulate(p, SNR, rng)
-            for method, (kind, floor) in METHODS.items():
-                r = fit(data, SNR, kind, floor)
-                single = [fit(np.append(data[0], data[1 + 8 * k:9 + 8 * k]), SNR, kind, floor, shells=(d,), beta=r["beta"])
+            for method, (kind, noise) in METHODS.items():
+                r = fit(data, SNR, kind, noise)
+                single = [fit(np.append(data[0], data[1 + 8 * k:9 + 8 * k]), SNR, kind, noise, shells=(d,), beta=r["beta"])
                           for k, d in enumerate(DELTAS)]
                 rows.append({**common, "fit": method, **r, "alpha_change": single[1]["alpha"] - single[0]["alpha"],
                              "D_change": single[1]["D"] / single[0]["D"] - 1})
@@ -183,17 +131,9 @@ def fit_formula(data, shells, beta=None):
                          x_scale=(0.3, 0.1, 0.1)[:n], diff_step=1e-5, xtol=1e-12, ftol=1e-12).x
 
 
-def powder(along, across, floor=True):
-    """b = 0, then the shells: normal diffusion with one fibre direction, mean over directions uniform on the sphere."""
-    u, w = np.polynomial.legendre.leggauss(60)                    # cosine to the fibre
-    b = np.concatenate([[0.0]] + [BVALS[d] for d in DELTAS])[:, None]
-    S = np.exp(-b * (across + (along - across) * u ** 2))
-    return (expected(S, SNR)[0] if floor else S) @ w / 2
-
-
 def anisotropic(tensor):
     """Orders found in normal, anisotropic diffusion."""
-    data = powder(*tensor)
+    data = powder(*tensor, SNR)
     r = fit(data, SNR)
     one, two = (fit(np.append(data[0], data[1 + 8 * k:9 + 8 * k]), SNR, shells=(d,), beta=r["beta"]) for k, d in enumerate(DELTAS))
     return dict(true=f"normal, along {tensor[0]:g}, across {tensor[1]:g}", fitted="fractional, isotropic", D=r["D"], alpha=r["alpha"],
@@ -202,12 +142,9 @@ def anisotropic(tensor):
 
 def as_tensor(name):
     """The other way round: normal, anisotropic diffusion fitted to a fractional, isotropic tissue."""
-    mean, sd = expected(curve("exact", DELTAS, *TRUTHS[name]), SNR)
-    n = np.sqrt(images(DELTAS))
-    s = min((least_squares(lambda v: (v[2] * powder(np.exp(v[0]), np.exp(v[1])) - mean) / (sd / n), (np.log(a), np.log(c), 1.0),
-                           x_scale=(0.3, 0.3, 0.01)) for a, c in ((1.5, 0.3), (0.9, 0.7))), key=lambda s: s.cost)
+    r = fit_powder(expected(curve("exact", DELTAS, *TRUTHS[name]), SNR)[0], SNR)
     return dict(true=f"fractional, `{name}`", fitted="normal, anisotropic", D=np.nan, alpha=np.nan, beta=np.nan, alpha_change=np.nan,
-                along=float(np.exp(s.x[0])), across=float(np.exp(s.x[1])), chi2=float(2 * s.cost))
+                along=r["along"], across=r["across"], chi2=r["chi2"])
 
 
 def main():

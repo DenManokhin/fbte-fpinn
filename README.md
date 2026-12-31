@@ -57,6 +57,7 @@ Every script is run from the repository root and writes its figures and tables i
 | `21_heart_identifiability.py` | – | Another place for β < 2 in space: the excitation wave of the heart (space-fractional monodomain equation, `src/cardiac.py`). Which recordings show β, with a known and with a free membrane current, and which classical effects imitate β < 2 (NumPy, CPU float64, synthetic data) |
 | `22_finite_pulses_cdmd.py` | – | Protocol of the CDMD data set (16 combinations of G and Δ, δ = 8 ms): error of four closed formulas S = E_α(−λT^α) for finite pulses against the exact signal of a homogeneous voxel, and the bias of α, β, D (`src/cdmd.py`; NumPy, CPU float64) |
 | `23_identifiability_cdmd.py` | – | Can α, β and D be recovered from these 16 numbers? Cramér–Rao bound, simulated voxels with Rician noise, simpler models, α that changes with Δ, and normal anisotropic diffusion that imitates α, β (NumPy, CPU float64) |
+| `24_sub005_noise_floor.py` | – | Real data, one slice of CDMD sub_005: the fit with Δ − δ/3 against the exact signal with the noise floor, on magnitude and on real-valued images of the same scan (`src/cdmd_data.py`; `--data-dir` is required; NumPy, CPU float64) |
 
 Command line options:
 
