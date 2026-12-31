@@ -66,12 +66,12 @@ def test_noise_level_from_csf_and_from_both_images(subject):
 
 def test_floor_in_the_model_gives_the_orders_of_the_real_valued_images(subject):
     data = load(str(subject[0]), "sub_005", 1)
-    jobs = [("v", "cortex", {k: data[k][x, y] for k in ("dwi", "dwi_real")}, {"slice": SIGMA, "voxel": SIGMA})
+    jobs = [("v", "cortex", {k: data[k][x, y] for k in ("dwi", "dwi_real")}, SIGMA, 0.0)
             for x in range(2) for y in range(6)]
     rows = [r for job in jobs for r in study.one_voxel(job)]
     mean = lambda method, key: np.mean([r[key] for r in rows if r["method"] == method])
     D, alpha, beta = TRUTH["cortex"]
-    for method in ("real, exact", "magnitude, exact, floor (sigma of air)"):
+    for method in ("real, exact", "magnitude, exact, floor", "magnitude, exact, floor, b up to 6"):
         assert mean(method, "alpha") == pytest.approx(alpha, abs=0.012), method
         assert mean(method, "beta") == pytest.approx(beta, abs=0.04), method
         assert mean(method, "alpha_change") == pytest.approx(0, abs=0.02), method

@@ -4,6 +4,8 @@ dwi-research-private fits the formula with Delta - delta/3 to magnitude images a
 two Delta. The data set also has real-valued images of the same scan, which have no noise floor. So the same fits are
 made to both kinds of images; if the difference between the Delta comes from the noise floor, it must be absent in the
 real-valued images, and the magnitude images fitted with the floor in the model must give the same orders as them.
+Even the real-valued images have a small positive signal in air, so the fits are repeated without the largest b, where
+the brain is hardly brighter than air, and after the subtraction of the signal of air.
 
 Data: Tian et al. 2022, Sci. Data 9:7; `--data-dir` is the folder that contains sub_005.
 """
@@ -20,32 +22,33 @@ import matplotlib.pyplot as plt
 import numpy as np
 import scipy
 
-from src.cdmd import DELTAS, fit, fit_powder
+from src.cdmd import BVALS, DELTAS, fit, fit_powder
 from src.cdmd_data import TISSUES, load, sigma_from_floor, sigma_from_pair
 
-# images, signal, noise in the model, noise level ("slice": one sigma from air, "voxel": from the two kinds of images)
-METHODS = {"magnitude, delta/3, floor ignored": ("dwi", "delta/3", "ignored", "slice"),
-           "real, delta/3": ("dwi_real", "delta/3", "ignored", "slice"),
-           "magnitude, exact, floor (sigma of air)": ("dwi", "exact", "rician", "slice"),
-           "magnitude, exact, floor (sigma of the voxel)": ("dwi", "exact", "rician", "voxel"),
-           "real, exact": ("dwi_real", "exact", "gaussian", "slice")}
-KEYS = ("D", "alpha", "beta", "alpha_change", "D_change")
+# images, signal, noise in the model, largest b in ms/um^2, is the real-valued signal of air subtracted?
+METHODS = {"magnitude, delta/3, floor ignored": ("dwi", "delta/3", "ignored", np.inf, False),
+           "real, delta/3": ("dwi_real", "delta/3", "ignored", np.inf, False),
+           "magnitude, exact, floor": ("dwi", "exact", "rician", np.inf, False),
+           "real, exact": ("dwi_real", "exact", "gaussian", np.inf, False),
+           "real, exact, minus the signal of air": ("dwi_real", "exact", "gaussian", np.inf, True),
+           "magnitude, exact, floor, b up to 6": ("dwi", "exact", "rician", 6.0, False),
+           "real, exact, b up to 6": ("dwi_real", "exact", "gaussian", 6.0, False)}
+B = np.concatenate([[0.0]] + [BVALS[d] for d in DELTAS])
 
 
 def one_voxel(job):
-    voxel, tissue, images, sigma = job
+    voxel, tissue, images, sigma, air = job
     rows = []
-    for method, (kind, formula, noise, level) in METHODS.items():
-        s0 = images[kind][0]
-        data, snr = images[kind] / s0, s0 / sigma[level]
-        if not np.isfinite(snr):
-            continue
-        r = fit(data, snr, formula, noise)
-        one, two = (fit(np.append(data[0], data[1 + 8 * k:9 + 8 * k]), snr, formula, noise, shells=(d,), beta=r["beta"])
-                    for k, d in enumerate(DELTAS))
-        r.update(alpha_change=two["alpha"] - one["alpha"], D_change=two["D"] / one["D"] - 1)
-        r.update(chi2_split=one["chi2"] + two["chi2"], along=np.nan, across=np.nan, bic_powder=np.nan)
-        if noise != "ignored":
+    for method, (kind, formula, noise, top, subtract) in METHODS.items():
+        signal = images[kind] - (air if subtract else 0)
+        s0 = signal[0]
+        data, snr, use = signal / s0, s0 / sigma, B <= top
+        r = fit(data, snr, formula, noise, use=use)
+        one, two = (fit(data[p], snr, formula, noise, shells=(d,), beta=r["beta"], use=use[p])
+                    for d, p in zip(DELTAS, (np.arange(9), np.append(0, np.arange(9, 17)))))
+        r.update(alpha_change=two["alpha"] - one["alpha"], D_change=two["D"] / one["D"] - 1, points=int(use.sum()))
+        r.update(along=np.nan, across=np.nan, bic_powder=np.nan)
+        if noise != "ignored" and use.all() and not subtract:
             p = fit_powder(data, snr, noise)
             r.update(along=p["along"], across=p["across"], bic_powder=p["bic"])
         rows.append(dict(voxel=voxel, tissue=tissue, method=method, snr=snr, **r))
@@ -67,7 +70,8 @@ def noise_levels(data):
     return dict(s0=s0, csf=np.median(m[fast][:, -3:].mean(-1)) if fast.any() else np.nan, csf_voxels=int(fast.sum()),
                 csf_real=np.median(r[fast][:, -3:].mean(-1)) if fast.any() else np.nan,
                 air_real=np.median(r[air][:, -3:].mean(-1)) if air.any() else np.nan,
-                air=np.median(m[air][:, -3:].mean(-1)) if air.any() else np.nan, air_voxels=int(air.sum()), sigma=sigma)
+                air=np.median(m[air][:, -3:].mean(-1)) if air.any() else np.nan, air_voxels=int(air.sum()), sigma=sigma,
+                air_shells=np.median(r[air], 0) if air.any() else np.full(17, np.nan))
 
 
 def main():
@@ -90,7 +94,7 @@ def main():
     where = np.argwhere(data["keep"])
     chosen = where[np.sort(np.random.default_rng(0).choice(len(where), min(a.voxels, len(where)), replace=False))]
     jobs = [(f"{x}-{y}", data["tissue"][x, y], {k: data[k][x, y] for k in ("dwi", "dwi_real")},
-             {"slice": sigma, "voxel": noise["sigma"][x, y]}) for x, y in chosen]
+             sigma, noise["air_real"]) for x, y in chosen]
     with ProcessPoolExecutor(a.jobs) as pool:
         rows = [r for voxel in pool.map(one_voxel, jobs, chunksize=8) for r in voxel]
     with open(os.path.join(out, "fits.csv"), "w", newline="") as fh:
@@ -118,6 +122,9 @@ def write_summary(data, noise, sigma, rows, count, a, seconds, path):
           line(["sigma from air; SNR = median S(b = 0) / sigma", f"{sigma:.2f}; {noise['s0'] / sigma:.1f}"]),
           line(["sigma from both kinds of images, brain voxels, median [IQR]", quart(noise["sigma"][keep], ".2f")]),
           line(["S(b = 0) / SD over the 50 images, median", f"{np.median(data['dwi'][keep][:, 0] / data['dwi_sd0'][keep]):.1f}"]),
+          "\nReal-valued signal of air by shell (median), it would be 0 without a background:\n",
+          line(["Delta, ms"] + [f"shell {i}" for i in range(1, 9)]), line(["---"] * 9),
+          *(line([f"{d:.0f}"] + [f"{v:.1f}" for v in noise["air_shells"][1 + 8 * k:9 + 8 * k]]) for k, d in enumerate(DELTAS)),
           "\n## 2. Fits: median [IQR]\n",
           line(["voxels", "fit", "D, um^2/ms", "alpha", "beta", "alpha(49) - alpha(19)", "D(49)/D(19) - 1, %", "beta = 2, %"]),
           line(["---"] * 8)]
@@ -132,7 +139,7 @@ def write_summary(data, noise, sigma, rows, count, a, seconds, path):
     reference = {r["voxel"]: r for r in rows if r["method"] == "real, exact"}
     md += ["\n## 3. Difference from the fit to the real-valued images in the same voxel (exact signal), median [IQR]\n",
            line(["fit", "alpha", "beta", "D, %"]), line(["---"] * 4)]
-    for method in list(METHODS)[:-1]:
+    for method in (m for m in METHODS if m != "real, exact"):
         pairs = [(r, reference[r["voxel"]]) for r in rows if r["method"] == method and r["voxel"] in reference]
         diff = lambda key: np.array([r[key] - q[key] for r, q in pairs])
         md.append(line([method, quart(diff("alpha"), "+.3f"), quart(diff("beta"), "+.3f"),
@@ -140,7 +147,7 @@ def write_summary(data, noise, sigma, rows, count, a, seconds, path):
     md += ["\n## 4. Fractional isotropic (4 parameters) or normal anisotropic diffusion (3 parameters)?\n",
            line(["voxels", "fit", "chi2 / 13, fractional", "D along", "D across", "BIC prefers the fractional model, %"]), line(["---"] * 6)]
     for group, members in groups.items():
-        for method in list(METHODS)[2:]:
+        for method in ("magnitude, exact, floor", "real, exact"):
             use = [r for r in members if r["method"] == method]
             if len(use) >= 5:
                 md.append(line([f"{group} ({len(use)})", method, quart(column(use, "chi2") / 13, ".1f"), quart(column(use, "along"), ".2f"),
@@ -151,7 +158,6 @@ def write_summary(data, noise, sigma, rows, count, a, seconds, path):
 
 
 def plot(data, rows, path):
-    from src.cdmd import BVALS
     fig, axes = plt.subplots(1, 2, figsize=(13, 5.2), layout="constrained")
     ax = axes[0]
     use = data["keep"] & (data["tissue"] == "white matter")
@@ -163,7 +169,7 @@ def plot(data, rows, path):
     ax.legend(frameon=False)
     ax = axes[1]
     colors = ("#f47230", "#257de0", "#1a9e77")
-    shown = ("magnitude, delta/3, floor ignored", "real, delta/3", "magnitude, exact, floor (sigma of air)")
+    shown = ("magnitude, delta/3, floor ignored", "real, delta/3", "magnitude, exact, floor")
     for method, color, style in zip(shown, colors, ("-", "--", ":")):
         v = np.sort([r["alpha_change"] for r in rows if r["method"] == method])
         ax.plot(v, np.arange(1, len(v) + 1) / len(v), style, color=color, lw=2, label=method.replace("delta/3", "$\\Delta - \\delta/3$"))

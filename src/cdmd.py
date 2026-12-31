@@ -128,8 +128,8 @@ def expected(S, snr):
     return mean, np.sqrt(var)
 
 
-def fit(data, snr, kind="exact", noise="rician", model="full", shells=DELTAS, beta=None):
-    """Weighted least squares for (ln D, alpha, beta, S0).
+def fit(data, snr, kind="exact", noise="rician", model="full", shells=DELTAS, beta=None, use=None):
+    """Weighted least squares for (ln D, alpha, beta, S0); `use` selects points (b = 0 first), None takes all.
 
     noise: "rician" (noise floor in the model), "gaussian" (real-valued images) or "ignored" (all points weigh the same).
     """
@@ -149,9 +149,10 @@ def fit(data, snr, kind="exact", noise="rician", model="full", shells=DELTAS, be
     def residual(v):
         S = predict(v)
         if noise != "rician":
-            return (S - data) * snr * (8 if noise == "ignored" else np.sqrt(n))
-        return (expected(S, snr)[0] - data) / (sd_fixed / np.sqrt(n))
+            return ((S - data) * snr * (8 if noise == "ignored" else np.sqrt(n)))[use]
+        return ((expected(S, snr)[0] - data) / (sd_fixed / np.sqrt(n)))[use]
 
+    use = slice(None) if use is None else np.asarray(use)
     sd_fixed = expected(data, snr)[1] if noise == "rician" else None
     best = None
     for a0 in (0.7, 0.95):
@@ -162,7 +163,7 @@ def fit(data, snr, kind="exact", noise="rician", model="full", shells=DELTAS, be
             best = s
     lnD, alpha, b = full(best.x[:-1])
     return dict(D=float(np.exp(lnD)), alpha=float(alpha), beta=float(b), S0=float(best.x[-1]), chi2=float(2 * best.cost),
-                bic=float(2 * best.cost + len(best.x) * np.log(len(data))))
+                bic=float(2 * best.cost + len(best.x) * np.log(len(data[use]))))
 
 
 def powder(along, across, snr=None):
