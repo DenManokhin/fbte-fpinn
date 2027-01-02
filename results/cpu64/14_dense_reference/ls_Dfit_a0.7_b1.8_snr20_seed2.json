@@ -1,0 +1,32 @@
+{
+ "alpha": 0.6799791800054962,
+ "beta": 1.849043439426068,
+ "D": 0.5571070947441091,
+ "time_s": 0.010309624951332808,
+ "nfev": 8,
+ "loss_data": 0.0023835541855936494,
+ "method": "ls",
+ "d_mode": "Dfit",
+ "alpha_true": 0.7,
+ "beta_true": 1.8,
+ "D_true": 0.5,
+ "snr": "20",
+ "seed": 2,
+ "sigma": 0.04782643694234633,
+ "env": {
+  "device": "cpu",
+  "dtype": "float64",
+  "torch": "2.8.0",
+  "numpy": "2.0.2",
+  "threads": 1
+ },
+ "config": {
+  "w_data": 1.0,
+  "w_pde": 1.0,
+  "stage1": 5000,
+  "stage2": 15000,
+  "lbfgs": 5000,
+  "width": 40,
+  "depth": 3
+ }
+}

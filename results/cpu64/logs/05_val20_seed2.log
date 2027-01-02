@@ -1,0 +1,120 @@
+Using backend: pytorch
+Other supported backends: tensorflow.compat.v1, tensorflow, jax, paddle.
+paddle supports more examples now and is recommended.
+Set the default float type to float64
+Device cpu, precision float64, torch threads 1.
+--- Inverse Problem with Noise (grid 16x25, seed=2) ---
+Setting: {'val_frac': 0.2}
+[FDM] Generating True Solution (Alpha=0.8, Beta=1.6)...
+
+--- Testing with SNR=10 ---
+Compiling model...
+'compile' took 0.000135 s
+
+Training model...
+
+Step      Train loss              Test loss               Test metric
+0         [1.60e+01, 0.00e+00]    [1.60e+01, 0.00e+00]    []  
+1000      [8.98e-01, 0.00e+00]    [8.98e-01, 0.00e+00]    []  
+2000      [8.56e-01, 0.00e+00]    [8.56e-01, 0.00e+00]    []  
+3000      [8.42e-01, 0.00e+00]    [8.42e-01, 0.00e+00]    []  
+4000      [8.19e-01, 0.00e+00]    [8.19e-01, 0.00e+00]    []  
+5000      [7.97e-01, 0.00e+00]    [7.97e-01, 0.00e+00]    []  
+
+Best model at step 5000:
+  train loss: 7.97e-01
+  test loss: 7.97e-01
+  test metric: []
+
+'train' took 12.782243 s
+
+Compiling model...
+'compile' took 0.000191 s
+
+Training model...
+
+Step      Train loss              Test loss               Test metric
+5000      [7.97e-01, 1.98e-01]    [7.97e-01, 1.98e-01]    []  
+6000      [8.21e-01, 3.15e-02]    [8.21e-01, 3.15e-02]    []  
+7000      [8.13e-01, 3.05e-02]    [8.13e-01, 3.05e-02]    []  
+8000      [8.06e-01, 3.34e-02]    [8.06e-01, 3.34e-02]    []  
+9000      [7.96e-01, 3.67e-02]    [7.96e-01, 3.67e-02]    []  
+10000     [7.83e-01, 4.20e-02]    [7.83e-01, 4.20e-02]    []  
+11000     [7.64e-01, 5.08e-02]    [7.64e-01, 5.08e-02]    []  
+12000     [7.47e-01, 5.79e-02]    [7.47e-01, 5.79e-02]    []  
+13000     [7.26e-01, 6.56e-02]    [7.26e-01, 6.56e-02]    []  
+14000     [6.84e-01, 8.13e-02]    [6.84e-01, 8.13e-02]    []  
+15000     [6.29e-01, 1.03e-01]    [6.29e-01, 1.03e-01]    []  
+16000     [5.73e-01, 1.13e-01]    [5.73e-01, 1.13e-01]    []  
+17000     [5.30e-01, 1.23e-01]    [5.30e-01, 1.23e-01]    []  
+18000     [4.78e-01, 1.34e-01]    [4.78e-01, 1.34e-01]    []  
+19000     [4.27e-01, 1.45e-01]    [4.27e-01, 1.45e-01]    []  
+20000     [3.85e-01, 1.54e-01]    [3.85e-01, 1.54e-01]    []  
+
+Best model at step 20000:
+  train loss: 5.39e-01
+  test loss: 5.39e-01
+  test metric: []
+
+'train' took 39.152014 s
+
+Early stopping: lowest held-out error 9.444e-03 at step 7500
+Final: {'loss_data': '0.006055', 'loss_data_train': '0.003847', 'loss_pde': '0.1544', 'sigma': '0.09565', 'data_over_sigma2': '0.6618', 'rel_l2_u': '0.3336', 'rel_l2_v': '1.042', 'time_s': '51.94'}
+Final Alpha: 0.7461, Final Beta: 1.2722
+
+--- Testing with SNR=5 ---
+Compiling model...
+'compile' took 0.000097 s
+
+Training model...
+
+Step      Train loss              Test loss               Test metric
+0         [2.07e+01, 0.00e+00]    [2.07e+01, 0.00e+00]    []  
+1000      [3.89e+00, 0.00e+00]    [3.89e+00, 0.00e+00]    []  
+2000      [3.67e+00, 0.00e+00]    [3.67e+00, 0.00e+00]    []  
+3000      [3.52e+00, 0.00e+00]    [3.52e+00, 0.00e+00]    []  
+4000      [2.97e+00, 0.00e+00]    [2.97e+00, 0.00e+00]    []  
+5000      [2.30e+00, 0.00e+00]    [2.30e+00, 0.00e+00]    []  
+
+Best model at step 5000:
+  train loss: 2.30e+00
+  test loss: 2.30e+00
+  test metric: []
+
+'train' took 13.034774 s
+
+Compiling model...
+'compile' took 0.000144 s
+
+Training model...
+
+Step      Train loss              Test loss               Test metric
+5000      [2.30e+00, 7.68e+00]    [2.30e+00, 7.68e+00]    []  
+6000      [3.00e+00, 3.24e-01]    [3.00e+00, 3.24e-01]    []  
+7000      [2.64e+00, 4.06e-01]    [2.64e+00, 4.06e-01]    []  
+8000      [2.18e+00, 4.95e-01]    [2.18e+00, 4.95e-01]    []  
+9000      [1.75e+00, 5.65e-01]    [1.75e+00, 5.65e-01]    []  
+10000     [1.41e+00, 6.15e-01]    [1.41e+00, 6.15e-01]    []  
+11000     [1.14e+00, 6.45e-01]    [1.14e+00, 6.45e-01]    []  
+12000     [9.66e-01, 6.84e-01]    [9.66e-01, 6.84e-01]    []  
+13000     [8.61e-01, 7.01e-01]    [8.61e-01, 7.01e-01]    []  
+14000     [7.83e-01, 7.10e-01]    [7.83e-01, 7.10e-01]    []  
+15000     [7.27e-01, 7.21e-01]    [7.27e-01, 7.21e-01]    []  
+16000     [6.71e-01, 7.28e-01]    [6.71e-01, 7.28e-01]    []  
+17000     [6.34e-01, 7.33e-01]    [6.34e-01, 7.33e-01]    []  
+18000     [6.07e-01, 7.35e-01]    [6.07e-01, 7.35e-01]    []  
+19000     [5.86e-01, 7.37e-01]    [5.86e-01, 7.37e-01]    []  
+20000     [5.71e-01, 7.38e-01]    [5.71e-01, 7.38e-01]    []  
+
+Best model at step 20000:
+  train loss: 1.31e+00
+  test loss: 1.31e+00
+  test metric: []
+
+'train' took 40.381267 s
+
+/Users/den/Documents/fpinn_experiments/fpinn_cpu64/05_fig8_9_inverse_noise.py:400: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()
+Early stopping: lowest held-out error 4.215e-02 at step 6000
+Final: {'loss_data': '0.02119', 'loss_data_train': '0.005708', 'loss_pde': '0.7378', 'sigma': '0.1913', 'data_over_sigma2': '0.5789', 'rel_l2_u': '0.8746', 'rel_l2_v': '3.151', 'time_s': '53.42'}
+Final Alpha: 0.4224, Final Beta: 1.4326

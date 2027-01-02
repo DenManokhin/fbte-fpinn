@@ -1,0 +1,42 @@
+{
+ "alpha": 0.8967403110256117,
+ "beta": 1.8482343631108826,
+ "D": 0.5961631666108606,
+ "time_s": 53.00609558401629,
+ "loss_data": 2.8325848409978086e-05,
+ "loss_pde": 5.761677513048485e-06,
+ "lbfgs_iters": 5000,
+ "lbfgs_attempts": 1,
+ "lbfgs_nonfinite": 0,
+ "after_adam": {
+  "alpha": 0.8416652169173577,
+  "beta": 1.3445702662310435,
+  "D": 0.9765714388572988
+ },
+ "rel_l2_u": 0.03486184595916782,
+ "rel_l2_v": 0.09157371124545752,
+ "method": "fpinn",
+ "d_mode": "Dfit",
+ "alpha_true": 0.9,
+ "beta_true": 1.9,
+ "D_true": 0.5,
+ "snr": "inf",
+ "seed": 3,
+ "sigma": 0.0,
+ "env": {
+  "device": "cpu",
+  "dtype": "float64",
+  "torch": "2.8.0",
+  "numpy": "2.0.2",
+  "threads": 1
+ },
+ "config": {
+  "w_data": 1.0,
+  "w_pde": 1.0,
+  "stage1": 5000,
+  "stage2": 15000,
+  "lbfgs": 5000,
+  "width": 40,
+  "depth": 3
+ }
+}

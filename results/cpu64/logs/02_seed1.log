@@ -1,0 +1,77 @@
+Using backend: pytorch
+Other supported backends: tensorflow.compat.v1, tensorflow, jax, paddle.
+paddle supports more examples now and is recommended.
+Set the default float type to float64
+Device cpu, precision float64, torch threads 1.
+Using compute device: cpu, seed 1
+[FDM] Generating True Solution (Alpha=0.8, Beta=1.6)...
+
+[fPINN] Training Forward Model...
+Compiling model...
+'compile' took 0.000113 s
+
+Training model...
+
+Step      Train loss                        Test loss                         Test metric
+0         [2.09e+01, 8.83e+00, 3.80e+00]    [2.09e+01, 8.83e+00, 3.80e+00]    []  
+1000      [4.62e-03, 1.27e-03, 5.95e-02]    [4.62e-03, 1.27e-03, 5.95e-02]    []  
+2000      [1.10e-03, 8.60e-04, 1.83e-02]    [1.10e-03, 8.60e-04, 1.83e-02]    []  
+3000      [1.19e-02, 1.77e-02, 1.18e-02]    [1.19e-02, 1.77e-02, 1.18e-02]    []  
+4000      [1.02e-02, 1.34e-02, 1.19e-02]    [1.02e-02, 1.34e-02, 1.19e-02]    []  
+5000      [3.32e-04, 2.98e-04, 3.75e-03]    [3.32e-04, 2.98e-04, 3.75e-03]    []  
+6000      [1.12e-03, 5.16e-03, 5.60e-03]    [1.12e-03, 5.16e-03, 5.60e-03]    []  
+7000      [1.86e-04, 1.69e-04, 2.60e-03]    [1.86e-04, 1.69e-04, 2.60e-03]    []  
+8000      [1.99e-04, 2.61e-04, 2.23e-03]    [1.99e-04, 2.61e-04, 2.23e-03]    []  
+9000      [2.08e-03, 2.74e-03, 2.36e-03]    [2.08e-03, 2.74e-03, 2.36e-03]    []  
+10000     [1.41e-04, 1.78e-04, 1.86e-03]    [1.41e-04, 1.78e-04, 1.86e-03]    []  
+
+Best model at step 10000:
+  train loss: 2.18e-03
+  test loss: 2.18e-03
+  test metric: []
+
+'train' took 274.317242 s
+
+Compiling model...
+'compile' took 0.004516 s
+
+Training model...
+
+Step      Train loss                        Test loss                         Test metric
+10000     [1.41e-04, 1.78e-04, 1.86e-03]    [1.41e-04, 1.78e-04, 1.86e-03]    []  
+11000     [5.07e-04, 6.22e-04, 1.79e-03]    [5.07e-04, 6.22e-04, 1.79e-03]    []  
+12000     [1.07e-04, 1.31e-04, 1.57e-03]    [1.07e-04, 1.31e-04, 1.57e-03]    []  
+13000     [1.30e-04, 2.04e-04, 1.41e-03]    [1.30e-04, 2.04e-04, 1.41e-03]    []  
+14000     [9.88e-05, 1.54e-04, 1.34e-03]    [9.88e-05, 1.54e-04, 1.34e-03]    []  
+15000     [8.08e-05, 7.57e-05, 1.30e-03]    [8.08e-05, 7.57e-05, 1.30e-03]    []  
+
+Best model at step 15000:
+  train loss: 1.45e-03
+  test loss: 1.45e-03
+  test metric: []
+
+'train' took 157.385562 s
+
+/Users/den/Documents/fpinn_experiments/fpinn_cpu64/02_fig4_forward_vs_fdm.py:79: UserWarning: FigureCanvasAgg is non-interactive, and thus cannot be shown
+  plt.show()
+
+--- Evaluation Metrics (vs FDM) ---
+Real Component (u) Metrics:
+  RelL2: 9.4189e-03
+  MSE: 2.3796e-06
+  MAE: 1.1507e-03
+  MaxAbs: 5.3204e-03
+  PSNR: 5.6213e+01
+Imaginary Component (v) Metrics:
+  RelL2: 2.4932e-02
+  MSE: 1.9594e-06
+  MAE: 9.7139e-04
+  MaxAbs: 5.4025e-03
+  PSNR: 3.9459e+01
+-----------------------------------
+
+Metrics saved to results/cpu64/metrics_02_forward_vs_fdm_seed1.csv
+--- forward_vs_reference (reference: FDM on the 8x/32x refined grid) ---
+  RelL2 u 1.8798e-02  v 3.6117e-02; MaxAbs u 2.3580e-02  v 6.7318e-03
+--- fdm_vs_reference (reference: FDM on the 8x/32x refined grid) ---
+  RelL2 u 1.7359e-02  v 2.2445e-02; MaxAbs u 2.1366e-02  v 5.5471e-03

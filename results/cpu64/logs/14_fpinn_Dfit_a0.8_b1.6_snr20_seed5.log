@@ -1,0 +1,2 @@
+Script 14: fpinn, D estimated, {'device': 'cpu', 'dtype': 'float64', 'torch': '2.8.0', 'numpy': '2.0.2', 'threads': 1}
+fpinn Dfit a=0.8 b=1.6 SNR  20 seed 5: alpha 0.8260 beta 1.5349 D 0.5249 time 53.5 s
