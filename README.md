@@ -60,6 +60,7 @@ Every script is run from the repository root and writes its figures and tables i
 | `24_sub005_noise_floor.py` | – | Real data, one slice of CDMD sub_005: the fit with Δ − δ/3 against the exact signal with the noise floor, on magnitude and on real-valued images of the same scan (`src/cdmd_data.py`; `--data-dir` is required; NumPy, CPU float64) |
 | `25_layered_voxel.py` | – | Voxel of two alternating layers with different D (`src/layers.py`, β = 2): check against a random walk, when the equation in (x, t) is needed at all, and which α, β a homogeneous fractional model finds there although the diffusion is normal (NumPy, CPU float64) |
 | `26_signal_fpinn.py` | – | fPINN (`src/signal_fpinn.py`) that gets only the 16 echo signals of the CDMD protocol with Rician noise, against least squares: homogeneous voxel (D, α, β) and two layers (D1, D2, period, α). Training with one loss for data and equation, and training on the equation alone with Gauss–Newton steps for the parameters (PyTorch, CPU float64) |
+| `27_regions_fpinn.py` | – | Real data: the fPINN of script 26 on the mean signals of six brain regions of CDMD subjects, against least squares on the same numbers, real-valued images and normal diffusion across fibres as controls (`src/cdmd_data.py`; `--data-dir` is required; PyTorch, CPU float64) |
 
 Command line options:
 

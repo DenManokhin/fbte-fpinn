@@ -1,4 +1,4 @@
-"""One slice of a CDMD subject (Tian et al. 2022): magnitude and real-valued images, tissue labels, noise level."""
+"""One slice or the regions of a CDMD subject (Tian et al. 2022): magnitude and real-valued images, labels, noise level."""
 import gzip
 import os
 import struct
@@ -14,10 +14,13 @@ TISSUES = {"white matter": lambda s: np.isin(s, (2, 41)) | ((s >= 251) & (s <= 2
            "cortex": lambda s: (s >= 1000) & (s < 3000),
            "deep grey matter": lambda s: np.isin(s, (10, 11, 12, 13, 26, 49, 50, 51, 52, 58)),
            "CSF": lambda s: np.isin(s, (4, 14, 15, 24, 43))}
+# Regions of script 27: labels, and is the outer layer of voxels left out (mixture with the neighbours)?
+REGIONS = {"white matter": ((2, 41), True), "corpus callosum": (range(251, 256), False), "thalamus": ((10, 49), False),
+           "putamen": ((12, 51), False), "cortex": (range(1000, 3000), False), "ventricles": ((4, 43), True)}
 
 
-def read_slice(path, z):
-    """[:, :, z, :] of a float32 .nii.gz, read volume by volume so that the 4D array never is in memory."""
+def volumes(path):
+    """The volumes of a float32 .nii.gz one after another, so that the 4D array never is in memory."""
     with gzip.open(path, "rb") as fh:
         head = fh.read(352)
         order = "<" if struct.unpack("<i", head[:4])[0] == 348 else ">"
@@ -26,13 +29,14 @@ def read_slice(path, z):
         offset, slope, inter = struct.unpack(order + "3f", head[108:120])
         if code != 16 or slope not in (0.0, 1.0) or inter != 0.0:
             raise ValueError(f"{path}: expected unscaled float32")
-        nx, ny, nz, nt = dim[1:5]
         fh.read(int(offset) - 352)
-        size, out = 4 * nx * ny, np.empty((nx, ny, nt))
-        for t in range(nt):
-            volume = fh.read(size * nz)
-            out[..., t] = np.frombuffer(volume, order + "f4", nx * ny, z * size).reshape((nx, ny), order="F")
-    return out
+        for _ in range(dim[4]):
+            yield np.frombuffer(fh.read(4 * int(np.prod(dim[1:4]))), order + "f4").reshape(dim[1:4], order="F")
+
+
+def read_slice(path, z):
+    """[:, :, z, :] of a float32 .nii.gz."""
+    return np.stack([v[:, :, z] for v in volumes(path)], -1).astype(float)
 
 
 def shell_index(prefix):
@@ -64,6 +68,33 @@ def load(root, subject, z):
     for name, member in TISSUES.items():
         tissue[member(labels)] = name
     return dict(keep=keep, tissue=tissue, **out)
+
+
+def interior(region):
+    """Voxels whose six neighbours belong to the region too."""
+    inside = np.pad(region, 1)
+    out = inside.copy()
+    for axis in range(3):
+        for shift in (1, -1):
+            out &= np.roll(inside, shift, axis)
+    return out[1:-1, 1:-1, 1:-1]
+
+
+def load_regions(root, subject):
+    """Mean signal of every region of the whole brain, {region: dict(voxels, dwi (17), dwi_real (17))}."""
+    prefix = {kind: os.path.join(root, subject, kind, f"{subject}_{kind}") for kind in ("dwi", "dwi_real")}
+    mask = np.logical_and(*(read_nifti(p + "_brainmask.nii.gz")[0] > 0 for p in prefix.values()))
+    labels = read_nifti(prefix["dwi"] + "_aparc+aseg.nii.gz")[0]
+    masks = {name: np.isin(labels, list(values)) for name, (values, _) in REGIONS.items()}
+    masks = {name: mask & (interior(m) if REGIONS[name][1] else m) for name, m in masks.items()}
+    masks = {name: m for name, m in masks.items() if m.any()}
+    out = {name: dict(voxels=int(m.sum())) for name, m in masks.items()}
+    for kind, path in prefix.items():
+        means = np.array([[v[m].mean(dtype=float) for m in masks.values()] for v in volumes(path + ".nii.gz")])
+        shells = np.array([means[i].mean(0) for i in shell_index(path)])
+        for j, name in enumerate(masks):
+            out[name][kind] = shells[:, j]
+    return out
 
 
 def sigma_from_floor(level):

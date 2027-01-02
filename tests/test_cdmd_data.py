@@ -1,4 +1,5 @@
 """Checks of the CDMD reader and of script 24 on a synthetic subject.  Run: python -m pytest tests"""
+import csv
 import gzip
 import importlib
 import struct
@@ -7,9 +8,10 @@ import numpy as np
 import pytest
 
 from src.cdmd import BVALS, DELTAS, DIRECTIONS, curve
-from src.cdmd_data import load, read_slice, sigma_from_floor, sigma_from_pair
+from src.cdmd_data import load, load_regions, read_slice, sigma_from_floor, sigma_from_pair
 
 study = importlib.import_module("24_sub005_noise_floor")
+regions_study = importlib.import_module("27_regions_fpinn")
 SIGMA, S0, SHAPE = 8.0, 200.0, (8, 6, 3)
 TRUTH = {"cortex": (0.8, 0.9, 1.9)}
 
@@ -88,3 +90,28 @@ def test_script_writes_its_tables(subject, tmp_path, monkeypatch):
     text = (out / "summary.md").read_text()
     assert "nan" not in text.split("## 4.")[0]
     print(text)
+
+
+def test_regions_hold_the_means_of_their_voxels(subject):
+    root, magnitude = subject
+    regions = load_regions(str(root), "sub_005")
+    assert set(regions) == {"cortex", "ventricles"} and regions["cortex"]["voxels"] == 54
+    assert regions["cortex"]["dwi"][0] == pytest.approx(magnitude[:3, ..., :50].mean(), rel=1e-5)
+    assert regions["cortex"]["dwi"][-1] == pytest.approx(magnitude[:3, ..., -64:].mean(), rel=1e-5)
+    assert regions["ventricles"]["voxels"] == 4                                  # 1 x 4 x 1 voxels are left after the erosion
+
+
+def test_fpinn_on_a_region_agrees_with_least_squares(subject, tmp_path, monkeypatch):
+    monkeypatch.setattr("sys.argv", ["27", "--data-dir", str(subject[0]), "--subjects", "sub_005", "--seeds", "1", "--jobs", "2",
+                                     "--results-dir", str(tmp_path)])
+    regions_study.main()
+    out = tmp_path / "27_regions_fpinn"
+    with open(out / "fits.csv") as fh:
+        rows = {(r["region"], r["method"]): r for r in csv.DictReader(fh)}
+    f, ls = rows["cortex", "fPINN, steps"], rows["cortex", "LS"]
+    D, alpha, beta = TRUTH["cortex"]
+    assert float(ls["alpha"]) == pytest.approx(alpha, abs=0.01) and float(ls["beta"]) == pytest.approx(beta, abs=0.02)
+    assert float(f["alpha"]) == pytest.approx(float(ls["alpha"]), abs=0.002)
+    assert float(f["beta"]) == pytest.approx(float(ls["beta"]), abs=0.005)
+    assert (out / "fpinn_vs_ls.png").stat().st_size > 10_000
+    print((out / "summary.md").read_text())
